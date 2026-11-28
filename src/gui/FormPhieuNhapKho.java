@@ -1,25 +1,18 @@
 package gui;
 
-import java.util.Locale;
 import java.time.format.DateTimeFormatter;
 import java.text.*;
 import javax.swing.table.*;
 import javax.swing.border.*;
-import javax.swing.table.TableColumn;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.SwingUtilities;
+
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentAdapter;
-import java.awt.Component;
-
 import java.awt.*;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableModel;
 
 /**
  * Màn hình GUI: Quản lý danh sách Phiếu nhập kho (FormPhieuNhapKho).
@@ -47,6 +40,9 @@ public final class FormPhieuNhapKho extends JPanel {
     private final String[] fields;
     private final String[] displayFields;
     private final BoLocTrangThai statusFilters;
+    private transient javax.swing.Timer henTimKiem;
+    private transient boolean dangTruyVan;
+    private transient int lanTai;
 
     // ===== PHƯƠNG THỨC: readObject(java.io.ObjectInputStream) — Khôi phục DAO sau khi giải tuần tự hóa. =====
     @java.io.Serial
@@ -54,6 +50,7 @@ public final class FormPhieuNhapKho extends JPanel {
             throws java.io.IOException, ClassNotFoundException {
         input.defaultReadObject();
         dao = new dao.PhieuNhapKhoDAO();
+        caiDatTimKiem();
     }
 
     // ===== KHỞI TẠO ĐỐI TƯỢNG: FormPhieuNhapKho(String) — Khởi tạo màn hình phiếu nhập kho theo tên trang. =====
@@ -171,7 +168,7 @@ public final class FormPhieuNhapKho extends JPanel {
         btnEdit.setEnabled(false);
 
         // 3. Đăng ký sự kiện cho các nút chức năng, gắn nút nghiệp vụ từ ThaoTacNghiepVu và sự kiện chọn dòng
-        btnRefresh.addActionListener(e -> lamMoi());
+        btnRefresh.addActionListener(e -> taiDanhSachTuCSDL());
         btnEdit.addActionListener(e -> moFormThemHoacSua(true));
 
         pnlButtons.add(btnRefresh);
@@ -235,25 +232,7 @@ public final class FormPhieuNhapKho extends JPanel {
             }
         });
 
-        txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            // ===== PHƯƠNG THỨC: insertUpdate(javax.swing.event.DocumentEvent) — Lọc danh sách khi thêm ký tự tìm kiếm. =====
-            @Override
-            public void insertUpdate(javax.swing.event.DocumentEvent e) {
-                locDanhSachTheoTimKiem();
-            }
-
-            // ===== PHƯƠNG THỨC: removeUpdate(javax.swing.event.DocumentEvent) — Lọc danh sách khi xóa ký tự tìm kiếm. =====
-            @Override
-            public void removeUpdate(javax.swing.event.DocumentEvent e) {
-                locDanhSachTheoTimKiem();
-            }
-
-            // ===== PHƯƠNG THỨC: changedUpdate(javax.swing.event.DocumentEvent) — Lọc danh sách khi thuộc tính văn bản thay đổi. =====
-            @Override
-            public void changedUpdate(javax.swing.event.DocumentEvent e) {
-                locDanhSachTheoTimKiem();
-            }
-        });
+        caiDatTimKiem();
 
         // Khởi tạo các lựa chọn lọc cố định theo quy định nghiệp vụ và trạng thái mặc định ('Chờ xác nhận nhập kho')
         String statusField = "trangThai";
@@ -273,57 +252,93 @@ public final class FormPhieuNhapKho extends JPanel {
         taiDanhSachTuCSDL();
     }
 
-    // ===== PHƯƠNG THỨC: lamMoi() — Xóa bộ lọc tìm kiếm và tải lại danh sách phiếu nhập kho. =====
-    private void lamMoi() {
-        txtSearch.setText("");
-        statusFilters.reset();
-        taiDanhSachTuCSDL();
-        tblTable.clearSelection();
-        tblTable.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
-    }
-
-    // ===== PHƯƠNG THỨC: taiDanhSachTuCSDL() — Gọi PhieuNhapKhoDAO.getAll() để nạp danh sách phiếu nhập kho lên bảng. =====
-    private void taiDanhSachTuCSDL() {
-        try {
-            // 6. Gọi DAO lấy danh sách phiếu nhập kho và lọc trong 30 ngày gần nhất
-            model.setRowCount(0);
-            List<LinkedHashMap<String, Object>> rows = dao.getAll();
-            rows.removeIf(row -> !BoLocTrangThai.trongBaMuoiNgay(tableName, row));
-
-            // 8. Đổ từng bản ghi vào model của JTable (đồng bộ trạng thái cũ 'Chờ duyệt' thành 'Chờ xác nhận nhập kho' nếu có maYCNK)
-            for (Map<String, Object> row : rows) {
-                {
-                    Object rawYcn = row.get("maYCNK");
-                    Object rawStatus = row.get("trangThai");
-                    boolean isUc009 = rawYcn != null && !rawYcn.toString().isBlank();
-                    if (isUc009 && "Chờ duyệt".equals(rawStatus)) {
-                        row.put("trangThai", "Chờ xác nhận nhập kho");
-                    }
-                }
-
-                Object[] values = new Object[displayFields.length];
-                for (int i = 0; i < displayFields.length; i++) {
-                    String field = displayFields[i];
-                    {
-                        values[i] = row.get(field);
-                    }
-                }
-
-                model.addRow(values);
+    private void caiDatTimKiem() {
+        henTimKiem = new javax.swing.Timer(300, e -> timKiem());
+        henTimKiem.setRepeats(false);
+        txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                lenLichTimKiem();
             }
 
-            statusFilters.refresh();
-        } catch (SQLException ex) {
-            // 7. Hiển thị thông báo lỗi nếu mất kết nối SQL Server
-            lblCount.setText("Lỗi kết nối SQL Server");
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi cơ sở dữ liệu",
-                    JOptionPane.ERROR_MESSAGE);
-        }
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                lenLichTimKiem();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                lenLichTimKiem();
+            }
+        });
     }
 
-    // ===== PHƯƠNG THỨC: locDanhSachTheoTimKiem() — Lọc các dòng trên bảng theo từ khóa trong ô tìm kiếm. =====
-    private void locDanhSachTheoTimKiem() {
-        statusFilters.search(txtSearch.getText());
+    private void lenLichTimKiem() {
+        lanTai++;
+        henTimKiem.restart();
+    }
+
+    private void taiDanhSachTuCSDL() {
+        lanTai++;
+        henTimKiem.stop();
+        timKiem();
+    }
+
+    private void timKiem() {
+        if (dangTruyVan)
+            return;
+        dangTruyVan = true;
+        int yeuCau = lanTai;
+        String tuKhoa = txtSearch.getText().strip();
+        lblCount.setText("Đang tải dữ liệu…");
+
+        new SwingWorker<List<Object[]>, Void>() {
+            @Override
+            protected List<Object[]> doInBackground() throws SQLException {
+                var rows = dao.getAll();
+                if (tuKhoa.isEmpty()) {
+                    rows.removeIf(row -> !BoLocTrangThai.trongBaMuoiNgay(tableName, row));
+                }
+                for (Map<String, Object> row : rows) {
+                    Object maYeuCau = row.get("maYCNK");
+                    if (maYeuCau != null && !maYeuCau.toString().isBlank() && "Chờ duyệt".equals(row.get("trangThai")))
+                        row.put("trangThai", "Chờ xác nhận nhập kho");
+                }
+                if (!tuKhoa.isEmpty()) {
+                    var tieuChi = Arrays.stream(displayFields).map(cot -> Map.of(cot, tuKhoa)).toList();
+                    rows.removeIf(row -> tieuChi.stream()
+                            .noneMatch(dieuKien -> ManHinhTimKiem.khopDieuKien(row, dieuKien)));
+                }
+                return rows.stream()
+                        .map(row -> Arrays.stream(displayFields).map(row::get).toArray())
+                        .toList();
+            }
+
+            @Override
+            protected void done() {
+                dangTruyVan = false;
+                if (yeuCau != lanTai) {
+                    if (!henTimKiem.isRunning())
+                        timKiem();
+                    return;
+                }
+                try {
+                    List<Object[]> ketQua = get();
+                    model.setRowCount(0);
+                    ketQua.forEach(model::addRow);
+                    statusFilters.refresh();
+                } catch (ExecutionException ex) {
+                    lblCount.setText("Không tải được dữ liệu");
+                    if (isShowing()) {
+                        JOptionPane.showMessageDialog(FormPhieuNhapKho.this, ex.getCause().getMessage(),
+                                "Lỗi cơ sở dữ liệu", JOptionPane.ERROR_MESSAGE);
+                    }
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    lblCount.setText("Đã dừng tải dữ liệu");
+                }
+            }
+        }.execute();
     }
 
     // ===== PHƯƠNG THỨC: capNhatSoLuongBanGhi() — Cập nhật nhãn tổng số bản ghi đang hiển thị trên bảng. =====
@@ -554,14 +569,41 @@ public final class FormPhieuNhapKho extends JPanel {
 
         // ===== PHƯƠNG THỨC: field(String) — Tạo thành phần nhập liệu cho một trường. =====
         public static JTextField field(String hint) {
-            JTextField txtT = new JTextField();
-            txtT.putClientProperty("JTextField.placeholderText", hint);
-            txtT.setFont(font(13, false));
-            txtT.setForeground(TEXT);
-            txtT.setBorder(
-                    new CompoundBorder(new LineBorder(LINE, 1, true), new EmptyBorder(10, 12, 10, 12)));
-            return txtT;
-        }
+	            JTextField txtT = new JTextField() {
+					private static final long serialVersionUID = 1L;
+	
+					@Override
+	                protected void paintComponent(Graphics g) {
+			            // Vẽ ô nhập liệu bình thường.
+						super.paintComponent(g);
+	                    // ô chưa nhập chữ thì hiện gợi ý
+	                    if (getText().isEmpty() && hint != null && !hint.isEmpty()) {
+	                        Graphics2D g2 = (Graphics2D) g.create();
+	                        g2.setFont(getFont());
+	                        // xám nhạt
+	                        g2.setColor(new Color(0x9AA7A9));
+	                        // xác định vị trí chữ trong ô
+	                        Insets insets = getInsets();
+	                        int y = (getHeight() - g2.getFontMetrics().getHeight()) / 2
+	                                + g2.getFontMetrics().getAscent();
+	
+	                        g2.drawString(hint, insets.left, y);
+	                        g2.dispose();
+	                    }
+	                }
+	            };
+	
+	            txtT.setFont(font(13, false));
+	            txtT.setForeground(TEXT);
+	            txtT.setBorder(
+	                new CompoundBorder(
+	                    new LineBorder(LINE, 1, true),
+	                    new EmptyBorder(10, 12, 10, 12)
+	                )
+	            );
+	
+	            return txtT;
+	        }
 
         // ===== PHƯƠNG THỨC: table(DefaultTableModel) — Lấy bảng dữ liệu tương ứng với màn hình. =====
         public static JTable table(DefaultTableModel m) {

@@ -1,16 +1,12 @@
 package gui;
 
-import java.util.Locale;
 import java.text.*;
 import javax.swing.table.*;
 import javax.swing.border.*;
-import javax.swing.table.TableColumn;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.SwingUtilities;
+
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentAdapter;
-import java.awt.Component;
+
 import dao.ChonDAO;
 
 import dao.KhachHangDAO;
@@ -22,8 +18,6 @@ import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableModel;
 
 // ===== GUI: MÀN HÌNH CÔNG CỤ TÌM KIẾM =====
 
@@ -132,7 +126,7 @@ public final class ManHinhTimKiem extends JPanel {
         scrTrang.getVerticalScrollBar().setUnitIncrement(24);
         add(scrTrang, BorderLayout.CENTER);
         btnTimKiem.addActionListener(e -> timKiem());
-        btnLamMoi.addActionListener(e -> lamMoi());
+        btnLamMoi.addActionListener(e -> taiDuLieu());
         taoBieuMau();
     }
 
@@ -197,34 +191,20 @@ public final class ManHinhTimKiem extends JPanel {
         scrBieuMau.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         int prefH = pnlBieuMau.getPreferredSize().height + 8;
         scrBieuMau.setPreferredSize(new Dimension(800, Math.min(340, prefH)));
-        lamMoi();
+        model.setDataVector(new Object[0][], tieuDeCot(displayFields));
+        taiDuLieu();
         pnlBieuMau.revalidate();
         pnlBieuMau.repaint();
         SwingUtilities.invokeLater(() -> scrBieuMau.getVerticalScrollBar().setValue(0));
     }
 
-    // ===== PHƯƠNG THỨC: lamMoi() — Tải lại dữ liệu và cập nhật nội dung đang hiển thị. =====
-    private void lamMoi() {
-        generation++;
-        if (worker != null)
-            worker.cancel(true);
-        inputs.values().forEach(input -> input.setText(""));
-        model.setDataVector(new Object[0][], tieuDeCot(displayFields));
-        radTatCa.setSelected(true);
-        tblKetQua.clearSelection();
-        tblKetQua.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
-        lblKetQua.setText("Chưa tìm kiếm");
-        btnTimKiem.setEnabled(true);
-        scrBieuMau.getVerticalScrollBar().setValue(0);
-        if (tblKetQua.getRowSorter() != null)
-            tblKetQua.getRowSorter().setSortKeys(null);
-        timKiem(); // Tải lại toàn bộ dữ liệu theo quyền hiện tại, không chỉ xóa bảng.
+    private void timKiem() {
+        if (btnTimKiem.isEnabled())
+            taiDuLieu();
     }
 
-    // ===== PHƯƠNG THỨC: timKiem() — Tìm kiểm. =====
-    private void timKiem() {
-        if (!btnTimKiem.isEnabled())
-            return;
+    // Tải lại kết quả theo tiêu chí đang nhập.
+    private void taiDuLieu() {
         if (!nhomDuocPhep.contains(nhom)) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn nhóm dữ liệu được phép tìm kiếm.");
             return;
@@ -239,6 +219,8 @@ public final class ManHinhTimKiem extends JPanel {
         final String selectedTable = table;
         final String[] selectedFields = displayFields.clone();
         final int request = ++generation;
+        if (worker != null)
+            worker.cancel(true);
         btnTimKiem.setEnabled(false);
         model.setRowCount(0);
         lblKetQua.setText("Đang tìm kiếm…");
@@ -249,7 +231,7 @@ public final class ManHinhTimKiem extends JPanel {
                 List<LinkedHashMap<String, Object>> rows = (selectedTable.equals("KhachHang")
                         ? new KhachHangDAO()
                         : ChonDAO.choBang(selectedTable)).getAll();
-                rows.removeIf(row -> !BoLocTrangThai.trongBaMuoiNgay(selectedTable, row) || !khopDieuKien(row, criteria));
+                rows.removeIf(row -> !khopDieuKien(row, criteria));
                 return rows.size() > 10 ? new ArrayList<>(rows.subList(0, 10)) : rows;
             }
 
