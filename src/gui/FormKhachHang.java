@@ -153,7 +153,7 @@ public final class FormKhachHang extends JPanel {
         btnEdit.setEnabled(false);
         btnDelete.setEnabled(true);
 
-        btnRefresh.addActionListener(e -> lamMoi());
+        btnRefresh.addActionListener(e -> load());
         btnEdit.addActionListener(e -> edit(true));
         btnDelete.addActionListener(e -> hideRecord());
 
@@ -216,15 +216,6 @@ public final class FormKhachHang extends JPanel {
 
         // tải dữ liệu lên bảng
         load();
-    }
-
-    //Tải lại dữ liệu và cập nhật nội dung đang hiển thị
-    private void lamMoi() {
-        txtSearch.setText("");
-        statusFilters.reset();
-        load();
-        tblTable.clearSelection();
-        tblTable.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
     }
 
     // Tải dữ liệu cho bảng hiện tại. 

@@ -93,23 +93,6 @@ final class BoLocTrangThai extends JPanel {
         apply();
     }
 
-    // ===== PHƯƠNG THỨC: reset() — Đặt lại các điều kiện lọc. =====
-    void reset() {
-        rebuilding = true;
-        try {
-            search = "";
-            for (JComboBox<String> combo : filters.values()) {
-                combo.setSelectedItem("Tất cả");
-            }
-        } finally {
-            rebuilding = false;
-        }
-        if (table.getRowSorter() != null)
-            table.getRowSorter().setSortKeys(null);
-        table.clearSelection();
-        apply();
-    }
-
     // ===== PHƯƠNG THỨC: setPredefinedOptions(int, List<String>) — Gán predefined options. =====
     void setPredefinedOptions(int column, List<String> options) {
         if (options != null && !options.isEmpty()) {
@@ -169,11 +152,8 @@ final class BoLocTrangThai extends JPanel {
                 }
 
                 String targetSelection;
-                if (selected != null && values.contains(selected.toString())) {
+                if (selected != null && ("Tất cả".equals(selected) || values.contains(selected.toString()))) {
                     targetSelection = selected.toString();
-                } else if (selected != null && "Tất cả".equals(selected)
-                        && !defaultStates.containsKey(column)) {
-                    targetSelection = "Tất cả";
                 } else if (defaultStates.containsKey(column)) {
                     targetSelection = defaultStates.get(column);
                 } else {
