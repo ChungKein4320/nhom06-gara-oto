@@ -242,8 +242,8 @@ public class NhaCungCapDAO implements DuLieuDAO {
 
             if (field.equals("soDienThoai") && !raw.matches("0[35789][0-9]{8}"))
                 fail(field, "Số điện thoại gồm 10 chữ số, đầu số 03, 05, 07, 08 hoặc 09.");
-            if (field.equals("email") && !raw.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))
-                fail(field, "Email không hợp lệ.");
+            if (field.equals("email") && !raw.matches("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.(?:com|vn)"))
+                fail(field, "Email phải đúng định dạng và kết thúc bằng .com hoặc .vn.");
 
         }
 
