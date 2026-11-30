@@ -68,8 +68,8 @@ public class NhaCungCap {
     // ===== PHƯƠNG THỨC: setEmail(String) — Gán email. =====
     public void setEmail(String value) {
         if (value != null && !value.isBlank()
-                && !value.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))
-            throw new IllegalArgumentException("Email nhà cung cấp không đúng định dạng");
+                && !value.matches("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.(?:com|vn)"))
+            throw new IllegalArgumentException("Email phải đúng định dạng và kết thúc bằng .com hoặc .vn.");
         if (value != null && value.length() > 254)
             throw new IllegalArgumentException("Email nhà cung cấp không được quá 254 ký tự");
         this.email = value == null ? null : value.trim();

@@ -592,9 +592,9 @@ public final class FormKhachHang extends JPanel {
 	            "Email", "varchar:254", true);
 
 	    if (values.get("email") instanceof String email
-	            && !email.matches("[A-Za-z0-9._%+-]+@gmail\\.com")) {
+	            && !email.matches("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.(?:com|vn)")) {
 	        throw new ThongBaoLoiSQL.Issue("email",
-	                "Email phải đúng định dạng và kết thúc bằng @gmail.com.");
+	                "Email phải đúng định dạng và kết thúc bằng .com hoặc .vn.");
 	    }
 	
 	    docCot(inputs, values, "diaChi",
