@@ -30,7 +30,7 @@ final class BoLocTrangThai extends JPanel {
         else if (raw instanceof java.time.LocalDate localDate) date = localDate;
         else date = java.time.LocalDate.parse(raw.toString().substring(0, 10));
         java.time.LocalDate today = java.time.LocalDate.now();
-        return !date.isBefore(today.minusDays(29)) && !date.isAfter(today);
+        return !date.isBefore(today.minusDays(90)) && !date.isAfter(today);
     }
     private static final long serialVersionUID = 1L;
     private final JTable table;
