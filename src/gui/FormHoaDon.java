@@ -1,49 +1,33 @@
 package gui;
 
-import java.util.Locale;
-import java.time.format.DateTimeFormatter;
-import java.text.*;
-import javax.swing.table.*;
-import javax.swing.border.*;
-import javax.swing.table.TableColumn;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.SwingUtilities;
-import java.awt.event.ComponentEvent;
-import java.awt.event.ComponentAdapter;
-import java.awt.Component;
-
 import entity.HoaDon;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.sql.SQLException;
+import java.text.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableModel;
-import javax.swing.table.TableRowSorter;
+import javax.swing.border.*;
+import javax.swing.table.*;
 
 // ===== GUI: DANH SÁCH VÀ FORM HÓA ĐƠN =====
 
 /** Danh sách và biểu mẫu sử dụng dữ liệu SQL Server thực tế. */
 public final class FormHoaDon extends JPanel {
     // ===== THÀNH PHẦN GIAO DIỆN =====
-    private static final String[] CAC_COT = new String[] { "maHoaDon", "maGiamGia", "maKhachHang",
-            "maNhanVien", "maPSC", "VIN", "ngayLap", "tienPhuTung", "tienCong", "dichVuKhac", "thueVAT",
-            "giamGia", "trangThaiThanhToan", "maPhuongThuc" };
 
     @java.io.Serial
     private static final long serialVersionUID = 1L;
 
     private final String tableName;
-    private final VaiTro role;
-    private final String employeeId;
     private transient dao.HoaDonDAO dao;
     private final JTable tblTable;
     private final DefaultTableModel model;
     private final JTextField txtSearch;
     private final JLabel lblCount;
-    private final String[] fields;
     private final String[] displayFields;
     private final BoLocTrangThai statusFilters;
 
@@ -68,8 +52,6 @@ public final class FormHoaDon extends JPanel {
 
     // ===== KHỞI TẠO ĐỐI TƯỢNG: FormHoaDon(String, VaiTro, String) — Khởi tạo đối tượng và thiết lập trạng thái ban đầu. =====
     public FormHoaDon(String page, VaiTro role, String employeeId) {
-        this.role = role;
-        this.employeeId = employeeId;
         setLayout(new BorderLayout(0, 18));
         setBackground(GiaoDien.BG);
         setBorder(new EmptyBorder(26, 26, 26, 26));
@@ -78,7 +60,6 @@ public final class FormHoaDon extends JPanel {
 
         dao = new dao.HoaDonDAO();
 
-        fields = CAC_COT;
         displayFields = new String[] { "maHoaDon", "khachHangHienThi", "maPSC", "ngayLap", "tongThanhToan",
                 "trangThaiThanhToan" };
 
@@ -116,7 +97,6 @@ public final class FormHoaDon extends JPanel {
         boolean canAdd = false;
 
         btnAdd.setEnabled(canAdd);
-        btnAdd.addActionListener(e -> edit(false));
 
         {
             JButton btnCreateInvoice = GiaoDien.button("Lập hóa đơn", GiaoDien.TEAL, Color.WHITE);
@@ -201,8 +181,6 @@ public final class FormHoaDon extends JPanel {
         btnDelete.setEnabled(false);
 
         btnRefresh.addActionListener(e -> lamMoi());
-        btnEdit.addActionListener(e -> edit(true));
-        btnDelete.addActionListener(e -> hideRecord());
 
         pnlButtons.add(btnRefresh);
 
@@ -336,57 +314,6 @@ public final class FormHoaDon extends JPanel {
         lblCount.setText("Hiển thị: " + tblTable.getRowCount() + " / " + model.getRowCount() + " bản ghi");
     }
 
-    // ===== PHƯƠNG THỨC: edit(boolean) — Mở biểu mẫu để chỉnh sửa dữ liệu. =====
-    private void edit(boolean existing) {
-
-        if (existing) {
-            Map<String, Object> record = requireSelectedRecord("chỉnh sửa");
-            if (record == null)
-                return;
-
-            TrinhSuaHoaDon.show(this, tableName, record, role, employeeId);
-            load();
-        } else {
-            Map<String, Object> record = null;
-            if (employeeId != null) {
-                record = new LinkedHashMap<>();
-                record.put("maNhanVien", employeeId);
-            }
-            TrinhSuaHoaDon.show(this, tableName, record, role, employeeId);
-            load();
-        }
-
-    }
-
-    // ===== PHƯƠNG THỨC: currentRecord() — Lấy bản ghi đang được chọn. =====
-    private Map<String, Object> currentRecord() {
-        int selected = tblTable.getSelectedRow();
-        if (selected < 0)
-            return null;
-
-        int row = tblTable.convertRowIndexToModel(selected);
-        Map<String, Object> record = new LinkedHashMap<>();
-
-        for (String field : fields) {
-            int column = Arrays.asList(displayFields).indexOf(field);
-            if (column >= 0) {
-                record.put(field, model.getValueAt(row, column));
-            }
-        }
-        return record;
-    }
-
-    // ===== PHƯƠNG THỨC: requireSelectedRecord(String) — Kiểm tra và lấy bản ghi đang được chọn. =====
-    private Map<String, Object> requireSelectedRecord(String actionDesc) {
-        Map<String, Object> record = currentRecord();
-        if (record == null) {
-            JOptionPane.showMessageDialog(this,
-                    "Vui lòng chọn một bản ghi" + (actionDesc == null ? "." : " để " + actionDesc + "."),
-                    "Chưa chọn bản ghi", JOptionPane.WARNING_MESSAGE);
-        }
-        return record;
-    }
-
     // ===== PHƯƠNG THỨC: openDocument() — Mở cửa sổ chi tiết của chứng từ đã chọn. =====
     private void openDocument() {
         {
@@ -418,28 +345,6 @@ public final class FormHoaDon extends JPanel {
 
     }
 
-    // ===== PHƯƠNG THỨC: hideRecord() — Ẩn bản ghi đã chọn khỏi danh sách. =====
-    private void hideRecord() {
-        int row = tblTable.getSelectedRow();
-        if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Vui lòng chọn một bản ghi để xóa.", "Chưa chọn bản ghi",
-                    JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        if (JOptionPane.showConfirmDialog(this,
-                "Bạn chắc chắn muốn xoá dòng này" + " ra khỏi danh sách hiển thị?", "Xác nhận",
-                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
-            return;
-        }
-
-        try {
-            dao.softDelete(model.getValueAt(tblTable.convertRowIndexToModel(row), 0).toString());
-            load();
-        } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi SQL", JOptionPane.ERROR_MESSAGE);
-        }
-    }
 
     // ===== PHƯƠNG THỨC: getStatusFilterCombo() — Lấy trạng thái bộ lọc combo. =====
     public JComboBox<String> getStatusFilterCombo() {

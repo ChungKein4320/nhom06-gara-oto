@@ -1,11 +1,10 @@
 package gui;
 
-import javax.swing.border.*;
-
 import java.awt.*;
 import java.sql.SQLException;
 import java.util.*;
 import javax.swing.*;
+import javax.swing.border.*;
 
 /**
  * ============================================================================
@@ -140,12 +139,8 @@ final class BieuMauChiTietYeuCauNhapKho extends JPanel {
     Map<String, Object> read() throws SQLException {
         return kiemTraDuLieu(inputs);
     }
-
     // Khóa một trường trên biểu mẫu không cho người dùng sửa.
-    void lockField(String field) {
-        if (inputs.get(field) != null)
-            DinhDangKeThua.lock(inputs.get(field));
-    }
+
 
     @Override
     public Dimension getPreferredSize() {

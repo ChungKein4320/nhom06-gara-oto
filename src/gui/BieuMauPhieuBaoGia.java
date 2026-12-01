@@ -1,11 +1,10 @@
 package gui;
 
-import javax.swing.border.*;
-
 import java.awt.*;
 import java.sql.SQLException;
 import java.util.*;
 import javax.swing.*;
+import javax.swing.border.*;
 
 // ===== GUI: BieuMauPhieuBaoGia =====
 final class BieuMauPhieuBaoGia extends JPanel {
@@ -18,21 +17,9 @@ final class BieuMauPhieuBaoGia extends JPanel {
             Map.entry("thoiGianXacNhan", "datetime2"), Map.entry("trangThai", "nvarchar"));
     private static final Set<String> COT_BAT_BUOC = Set.of("maBaoGia", "maPKT", "maKhachHang", "maNhanVien",
             "VIN", "ngayLap", "ngayHetHan", "trangThai");
-    private static final String KHOA_CHINH = "maBaoGia";
-
     private static final long serialVersionUID = 1L;
     private final Map<String, JComponent> inputs = new LinkedHashMap<>();
     private final TruongKeThua.Binding inherited;
-
-    // ===== KHỞI TẠO ĐỐI TƯỢNG: BieuMauPhieuBaoGia(String, Map<String,Object>, Set<String>) — Khởi tạo đối tượng và thiết lập trạng thái ban đầu. =====
-    BieuMauPhieuBaoGia(String table, Map<String, Object> row, Set<String> excluded) {
-        this(table, row, excluded, false);
-    }
-
-    // ===== KHỞI TẠO ĐỐI TƯỢNG: BieuMauPhieuBaoGia(String, Map<String,Object>, Set<String>, boolean) — Khởi tạo đối tượng và thiết lập trạng thái ban đầu. =====
-    BieuMauPhieuBaoGia(String table, Map<String, Object> row, Set<String> excluded, boolean readOnly) {
-        this(table, row, excluded, readOnly, isExisting(table, row));
-    }
 
     // ===== KHỞI TẠO ĐỐI TƯỢNG: BieuMauPhieuBaoGia(String, Map<String,Object>, Set<String>, boolean, boolean) — Khởi tạo đối tượng và thiết lập trạng thái ban đầu. =====
     BieuMauPhieuBaoGia(String table, Map<String, Object> row, Set<String> excluded, boolean readOnly,
@@ -108,13 +95,6 @@ final class BieuMauPhieuBaoGia extends JPanel {
         inherited = readOnly ? null : TruongKeThua.bind(table, inputs);
     }
 
-    // ===== PHƯƠNG THỨC: isExisting(String, Map<String,Object>) — Kiểm tra dữ liệu đã tồn tại. =====
-    static boolean isExisting(String table, Map<String, Object> row) {
-        if (row == null || row.isEmpty())
-            return false;
-        Object val = row.get(KHOA_CHINH);
-        return val != null && !String.valueOf(val).trim().isEmpty();
-    }
 
     // ===== PHƯƠNG THỨC: read() — Đọc và chuyển đổi dữ liệu từ biểu mẫu. =====
     Map<String, Object> read() throws SQLException {

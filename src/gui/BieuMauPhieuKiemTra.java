@@ -1,11 +1,10 @@
 package gui;
 
-import javax.swing.border.*;
-
 import java.awt.*;
 import java.sql.SQLException;
 import java.util.*;
 import javax.swing.*;
+import javax.swing.border.*;
 
 // ===== GUI: BieuMauPhieuKiemTra =====
 final class BieuMauPhieuKiemTra extends JPanel {
@@ -17,21 +16,13 @@ final class BieuMauPhieuKiemTra extends JPanel {
             Map.entry("ngayKiemTra", "datetime2"));
     private static final Set<String> COT_BAT_BUOC = Set.of("maPKT", "maPTN", "maNhanVien", "maKhachHang",
             "VIN", "ngayKiemTra");
-    private static final String KHOA_CHINH = "maPKT";
-
     private static final long serialVersionUID = 1L;
     private final Map<String, JComponent> inputs = new LinkedHashMap<>();
     private final TruongKeThua.Binding inherited;
-
-    // ===== KHỞI TẠO ĐỐI TƯỢNG: BieuMauPhieuKiemTra(String, Map<String,Object>, Set<String>) — Khởi tạo đối tượng và thiết lập trạng thái ban đầu. =====
-    BieuMauPhieuKiemTra(String table, Map<String, Object> row, Set<String> excluded) {
-        this(table, row, excluded, false);
-    }
-
     // ===== KHỞI TẠO ĐỐI TƯỢNG: BieuMauPhieuKiemTra(String, Map<String,Object>, Set<String>, boolean) — Khởi tạo đối tượng và thiết lập trạng thái ban đầu. =====
-    BieuMauPhieuKiemTra(String table, Map<String, Object> row, Set<String> excluded, boolean readOnly) {
-        this(table, row, excluded, readOnly, isExisting(table, row));
-    }
+    // ===== KHỞI TẠO ĐỐI TƯỢNG: BieuMauPhieuKiemTra(String, Map<String,Object>, Set<String>) — Khởi tạo đối tượng và thiết lập trạng thái ban đầu. =====
+    // ===== KHỞI TẠO ĐỐI TƯỢNG: BieuMauPhieuKiemTra(String, Map<String,Object>, Set<String>, boolean) — Khởi tạo đối tượng và thiết lập trạng thái ban đầu. =====
+    // ===== KHỞI TẠO ĐỐI TƯỢNG: BieuMauPhieuKiemTra(String, Map<String,Object>, Set<String>) — Khởi tạo đối tượng và thiết lập trạng thái ban đầu. =====
 
     // ===== KHỞI TẠO ĐỐI TƯỢNG: BieuMauPhieuKiemTra(String, Map<String,Object>, Set<String>, boolean, boolean) — Khởi tạo đối tượng và thiết lập trạng thái ban đầu. =====
     BieuMauPhieuKiemTra(String table, Map<String, Object> row, Set<String> excluded, boolean readOnly,
@@ -105,14 +96,8 @@ final class BieuMauPhieuKiemTra extends JPanel {
 
         inherited = readOnly ? null : TruongKeThua.bind(table, inputs);
     }
-
     // ===== PHƯƠNG THỨC: isExisting(String, Map<String,Object>) — Kiểm tra dữ liệu đã tồn tại. =====
-    static boolean isExisting(String table, Map<String, Object> row) {
-        if (row == null || row.isEmpty())
-            return false;
-        Object val = row.get(KHOA_CHINH);
-        return val != null && !String.valueOf(val).trim().isEmpty();
-    }
+
 
     // ===== PHƯƠNG THỨC: read() — Đọc và chuyển đổi dữ liệu từ biểu mẫu. =====
     Map<String, Object> read() throws SQLException {
