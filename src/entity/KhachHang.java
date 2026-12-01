@@ -89,8 +89,8 @@ public class KhachHang {
 
     // ===== PHƯƠNG THỨC: setEmail(String) — Gán email. =====
     public void setEmail(String value) {
-        if (value == null || !value.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))
-            throw new IllegalArgumentException("Email không đúng định dạng");
+        if (value == null || !value.matches("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.(?:com|vn)"))
+            throw new IllegalArgumentException("Email phải đúng định dạng và kết thúc bằng .com hoặc .vn.");
         this.email = value.trim();
     }
 

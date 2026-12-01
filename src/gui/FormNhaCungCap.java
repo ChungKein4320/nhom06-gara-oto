@@ -151,7 +151,7 @@ public final class FormNhaCungCap extends JPanel {
         btnEdit.setEnabled(false);
         btnDelete.setEnabled(true);
 
-        btnRefresh.addActionListener(e -> lamMoi());
+        btnRefresh.addActionListener(e -> load());
         btnEdit.addActionListener(e -> edit(true));
         btnDelete.addActionListener(e -> hideRecord());
 
@@ -212,15 +212,6 @@ public final class FormNhaCungCap extends JPanel {
 
         // tải dữ liệu lên bảng
         load();
-    }
-
-    //Tải lại dữ liệu và cập nhật nội dung đang hiển thị
-    private void lamMoi() {
-        txtSearch.setText("");
-        statusFilters.reset();
-        load();
-        tblTable.clearSelection();
-        tblTable.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
     }
 
     // Tải dữ liệu cho bảng hiện tại.
@@ -570,8 +561,8 @@ public final class FormNhaCungCap extends JPanel {
 	    docCot(inputs, values, "email", "Email", "varchar:254", false);
 	
 	    if (values.get("email") instanceof String email
-	            && !email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
-	        throw new ThongBaoLoiSQL.Issue("email", "Email không đúng định dạng.");
+	            && !email.matches("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.(?:com|vn)")) {
+	        throw new ThongBaoLoiSQL.Issue("email", "Email phải đúng định dạng và kết thúc bằng .com hoặc .vn.");
 	    }
 	
 	    // Kiểm tra địa chỉ

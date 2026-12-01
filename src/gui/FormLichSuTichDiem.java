@@ -1,25 +1,17 @@
 package gui;
 
-import java.util.Locale;
 import java.time.format.DateTimeFormatter;
 import java.text.*;
 import javax.swing.table.*;
 import javax.swing.border.*;
-import javax.swing.table.TableColumn;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.SwingUtilities;
+
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentAdapter;
-import java.awt.Component;
-
 import java.awt.*;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.List;
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableModel;
 
 // ===== GUI: DANH SÁCH VÀ FORM LỊCH SỬ TÍCH ĐIỂM =====
 
@@ -169,7 +161,7 @@ public final class FormLichSuTichDiem extends JPanel {
         btnEdit.setEnabled(false);
         btnDelete.setEnabled(false);
 
-        btnRefresh.addActionListener(e -> lamMoi());
+        btnRefresh.addActionListener(e -> load());
         btnEdit.addActionListener(e -> edit(true));
         btnDelete.addActionListener(e -> hideRecord());
 
@@ -233,15 +225,6 @@ public final class FormLichSuTichDiem extends JPanel {
         // Khởi tạo các lựa chọn lọc cố định theo quy định nghiệp vụ và trạng thái mặc định
 
         load();
-    }
-
-    // ===== PHƯƠNG THỨC: lamMoi() — Tải lại dữ liệu và cập nhật nội dung đang hiển thị. =====
-    private void lamMoi() {
-        txtSearch.setText("");
-        statusFilters.reset();
-        load();
-        tblTable.clearSelection();
-        tblTable.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
     }
 
     // ===== PHƯƠNG THỨC: load() — Tải dữ liệu cho bảng hiện tại. =====
@@ -783,14 +766,41 @@ public final class FormLichSuTichDiem extends JPanel {
 
         // ===== PHƯƠNG THỨC: field(String) — Tạo thành phần nhập liệu cho một trường. =====
         public static JTextField field(String hint) {
-            JTextField txtT = new JTextField();
-            txtT.putClientProperty("JTextField.placeholderText", hint);
-            txtT.setFont(font(13, false));
-            txtT.setForeground(TEXT);
-            txtT.setBorder(
-                    new CompoundBorder(new LineBorder(LINE, 1, true), new EmptyBorder(10, 12, 10, 12)));
-            return txtT;
-        }
+	            JTextField txtT = new JTextField() {
+					private static final long serialVersionUID = 1L;
+	
+					@Override
+	                protected void paintComponent(Graphics g) {
+			            // Vẽ ô nhập liệu bình thường.
+						super.paintComponent(g);
+	                    // ô chưa nhập chữ thì hiện gợi ý
+	                    if (getText().isEmpty() && hint != null && !hint.isEmpty()) {
+	                        Graphics2D g2 = (Graphics2D) g.create();
+	                        g2.setFont(getFont());
+	                        // xám nhạt
+	                        g2.setColor(new Color(0x9AA7A9));
+	                        // xác định vị trí chữ trong ô
+	                        Insets insets = getInsets();
+	                        int y = (getHeight() - g2.getFontMetrics().getHeight()) / 2
+	                                + g2.getFontMetrics().getAscent();
+	
+	                        g2.drawString(hint, insets.left, y);
+	                        g2.dispose();
+	                    }
+	                }
+	            };
+	
+	            txtT.setFont(font(13, false));
+	            txtT.setForeground(TEXT);
+	            txtT.setBorder(
+	                new CompoundBorder(
+	                    new LineBorder(LINE, 1, true),
+	                    new EmptyBorder(10, 12, 10, 12)
+	                )
+	            );
+	
+	            return txtT;
+	        }
 
         // ===== PHƯƠNG THỨC: table(DefaultTableModel) — Lấy bảng dữ liệu tương ứng với màn hình. =====
         public static JTable table(DefaultTableModel m) {

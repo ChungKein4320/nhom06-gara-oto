@@ -1,30 +1,20 @@
 package gui;
 
-import java.util.Locale;
-import java.time.format.DateTimeFormatter;
-import java.text.*;
-import javax.swing.table.*;
-import javax.swing.border.*;
-import javax.swing.table.TableColumn;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.SwingUtilities;
-import java.awt.event.ComponentEvent;
-import java.awt.event.ComponentAdapter;
-import java.awt.Component;
-
 import connectDB.KetNoiCSDL;
 import dao.ThuongMaiDAO;
 import entity.HoaDon;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.math.BigDecimal;
 import java.sql.*;
-import java.text.NumberFormat;
+import java.text.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableModel;
+import javax.swing.border.*;
+import javax.swing.table.*;
 
 // ===== GUI: MÀN HÌNH BÁN PHỤ TÙNG =====
 
@@ -42,7 +32,8 @@ public final class ManHinhBanPhuTung extends JPanel {
     private final Map<String, BigDecimal> cartPrices = new HashMap<>();
     private final NumberFormat money = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
     private final DefaultTableModel cartModel=new DefaultTableModel(new String[]{"Mã","Tên phụ tùng","SL","Đơn giá","Thành tiền"},0){
-    // ===== PHƯƠNG THỨC: isCellEditable(int, int) — Kiểm tra ô bảng có cho phép chỉnh sửa không. =====
+		private static final long serialVersionUID = 1L;
+	// ===== PHƯƠNG THỨC: isCellEditable(int, int) — Kiểm tra ô bảng có cho phép chỉnh sửa không. =====
     @Override public boolean isCellEditable(int row,int column){return false;}};
     private final JTable tblCart = GiaoDien.table(cartModel);
     private final JTextField txtCode = GiaoDien.field("Nhập mã phụ tùng, ví dụ PT001 rồi Enter");
@@ -55,7 +46,8 @@ public final class ManHinhBanPhuTung extends JPanel {
     private final String employeeId;
     private final JPanel pnlCategories = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
     private final JPanel pnlProducts=new JPanel(){
-    // ===== PHƯƠNG THỨC: getPreferredSize() — Tính kích thước ưu tiên của thành phần. =====
+		private static final long serialVersionUID = 1L;
+	// ===== PHƯƠNG THỨC: getPreferredSize() — Tính kích thước ưu tiên của thành phần. =====
     @Override public Dimension getPreferredSize(){Dimension preferredSize=super.getPreferredSize();if(getParent()instanceof JViewport viewport&&viewport.getWidth()>0){return new Dimension(viewport.getWidth(),preferredSize.height);}return preferredSize;}};
     private final JLabel lblTotal = GiaoDien.label("", 15, true, GiaoDien.TEAL);
     private final JLabel lblStatus = GiaoDien.label("Chọn phụ tùng bên phải hoặc nhập mã.", 12, false,
@@ -398,7 +390,7 @@ public final class ManHinhBanPhuTung extends JPanel {
         String name = txtCustomerName.getText().trim(), phone = txtCustomerPhone.getText().trim();
         String email = txtCustomerEmail.getText().trim(), address = txtCustomerAddress.getText().trim();
         return !name.isBlank() && name.length() <= 100 && phone.matches("0[35789][0-9]{8}")
-                && email.length() <= 254 && email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
+                && email.length() <= 254 && email.matches("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.(?:com|vn)")
                 && address.length() <= 255;
     }
 
@@ -597,7 +589,7 @@ public final class ManHinhBanPhuTung extends JPanel {
         boolean customerValid = hasExistingCustomer || newCustomerFormValid();
         btnConfirm.setEnabled(!loading && valid && customerValid);
         if (!hasExistingCustomer && !newCustomerFormValid())
-            lblStatus.setText("Nhập họ tên, số điện thoại hợp lệ và email để lập hóa đơn.");
+            lblStatus.setText("Nhập họ tên, số điện thoại hợp lệ và email có đuôi .com hoặc .vn để lập hóa đơn.");
         else if (!quantities.isEmpty() && !valid)
             lblStatus.setText("Có dòng đổi giá, thiếu tồn hoặc đã có trong hóa đơn. Bỏ dòng và chọn lại.");
     }

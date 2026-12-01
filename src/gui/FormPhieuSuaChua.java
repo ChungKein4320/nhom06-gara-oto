@@ -8,6 +8,7 @@ import java.text.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import javax.swing.*;
 import javax.swing.border.*;
 import javax.swing.table.*;
@@ -32,6 +33,9 @@ public final class FormPhieuSuaChua extends JPanel {
     private final String[] fields;
     private final String[] displayFields;
     private final BoLocTrangThai statusFilters;
+    private transient javax.swing.Timer henTimKiem;
+    private transient boolean dangTruyVan;
+    private transient int lanTai;
 
     // ===== PHƯƠNG THỨC: readObject(java.io.ObjectInputStream) — Khôi phục trạng thái đối tượng sau khi đọc từ luồng lưu. =====
     @java.io.Serial
@@ -39,6 +43,7 @@ public final class FormPhieuSuaChua extends JPanel {
             throws java.io.IOException, ClassNotFoundException {
         input.defaultReadObject();
         dao = new dao.PhieuSuaChuaDAO();
+        caiDatTimKiem();
     }
 
     // ===== KHỞI TẠO ĐỐI TƯỢNG: FormPhieuSuaChua(String) — Khởi tạo đối tượng và thiết lập trạng thái ban đầu. =====
@@ -154,7 +159,7 @@ public final class FormPhieuSuaChua extends JPanel {
         final boolean canEdit = true;
         btnEdit.setEnabled(false);
 
-        btnRefresh.addActionListener(e -> lamMoi());
+        btnRefresh.addActionListener(e -> load());
         btnEdit.addActionListener(e -> edit(true));
         pnlButtons.add(btnRefresh);
 
@@ -213,25 +218,7 @@ public final class FormPhieuSuaChua extends JPanel {
             }
         });
 
-        txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            // ===== PHƯƠNG THỨC: insertUpdate(javax.swing.event.DocumentEvent) — Xử lý khi nội dung được thêm vào. =====
-            @Override
-            public void insertUpdate(javax.swing.event.DocumentEvent e) {
-                filter();
-            }
-
-            // ===== PHƯƠNG THỨC: removeUpdate(javax.swing.event.DocumentEvent) — Xử lý khi nội dung bị xóa. =====
-            @Override
-            public void removeUpdate(javax.swing.event.DocumentEvent e) {
-                filter();
-            }
-
-            // ===== PHƯƠNG THỨC: changedUpdate(javax.swing.event.DocumentEvent) — Cập nhật giao diện khi nội dung thay đổi. =====
-            @Override
-            public void changedUpdate(javax.swing.event.DocumentEvent e) {
-                filter();
-            }
-        });
+        caiDatTimKiem();
 
         // Khởi tạo các lựa chọn lọc cố định theo quy định nghiệp vụ và trạng thái mặc định
         String statusField = "trangThai";
@@ -244,47 +231,87 @@ public final class FormPhieuSuaChua extends JPanel {
         load();
     }
 
-    // ===== PHƯƠNG THỨC: lamMoi() — Tải lại dữ liệu và cập nhật nội dung đang hiển thị. =====
-    private void lamMoi() {
-        txtSearch.setText("");
-        statusFilters.reset();
-        load();
-        tblTable.clearSelection();
-        tblTable.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
-    }
-
-    // ===== PHƯƠNG THỨC: load() — Tải dữ liệu cho bảng hiện tại. =====
-    private void load() {
-        try {
-
-            model.setRowCount(0);
-            List<LinkedHashMap<String, Object>> rows = dao.getAll();
-            rows.removeIf(row -> !BoLocTrangThai.trongBaMuoiNgay(tableName, row));
-
-            for (Map<String, Object> row : rows) {
-
-                Object[] values = new Object[displayFields.length];
-                for (int i = 0; i < displayFields.length; i++) {
-                    String field = displayFields[i];
-                    {
-                        values[i] = row.get(field);
-                    }
-                }
-
-                model.addRow(values);
+    private void caiDatTimKiem() {
+        henTimKiem = new javax.swing.Timer(300, e -> timKiem());
+        henTimKiem.setRepeats(false);
+        txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                lenLichTimKiem();
             }
 
-            statusFilters.refresh();
-        } catch (SQLException ex) {
-            lblCount.setText("Lỗi kết nối SQL Server");
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi cơ sở dữ liệu",
-                    JOptionPane.ERROR_MESSAGE);
-        }
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                lenLichTimKiem();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                lenLichTimKiem();
+            }
+        });
     }
 
-    // ===== PHƯƠNG THỨC: filter() — Lọc dữ liệu theo tiêu chí đang chọn. =====
-    private void filter() {
-        statusFilters.search(txtSearch.getText());
+    private void lenLichTimKiem() {
+        lanTai++;
+        henTimKiem.restart();
+    }
+
+    private void load() {
+        lanTai++;
+        henTimKiem.stop();
+        timKiem();
+    }
+
+    private void timKiem() {
+        if (dangTruyVan)
+            return;
+        dangTruyVan = true;
+        int yeuCau = lanTai;
+        String tuKhoa = txtSearch.getText().strip();
+        lblCount.setText("Đang tải dữ liệu…");
+
+        new SwingWorker<List<Object[]>, Void>() {
+            @Override
+            protected List<Object[]> doInBackground() throws SQLException {
+                var rows = dao.getAll();
+                if (tuKhoa.isEmpty()) {
+                    rows.removeIf(row -> !BoLocTrangThai.trongBaMuoiNgay(tableName, row));
+                } else {
+                    var tieuChi = Arrays.stream(displayFields).map(cot -> Map.of(cot, tuKhoa)).toList();
+                    rows.removeIf(row -> tieuChi.stream()
+                            .noneMatch(dieuKien -> ManHinhTimKiem.khopDieuKien(row, dieuKien)));
+                }
+                return rows.stream()
+                        .map(row -> Arrays.stream(displayFields).map(row::get).toArray())
+                        .toList();
+            }
+
+            @Override
+            protected void done() {
+                dangTruyVan = false;
+                if (yeuCau != lanTai) {
+                    if (!henTimKiem.isRunning())
+                        timKiem();
+                    return;
+                }
+                try {
+                    List<Object[]> ketQua = get();
+                    model.setRowCount(0);
+                    ketQua.forEach(model::addRow);
+                    statusFilters.refresh();
+                } catch (ExecutionException ex) {
+                    lblCount.setText("Không tải được dữ liệu");
+                    if (isShowing()) {
+                        JOptionPane.showMessageDialog(FormPhieuSuaChua.this, ex.getCause().getMessage(),
+                                "Lỗi cơ sở dữ liệu", JOptionPane.ERROR_MESSAGE);
+                    }
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    lblCount.setText("Đã dừng tải dữ liệu");
+                }
+            }
+        }.execute();
     }
 
     // ===== PHƯƠNG THỨC: updateCount() — Cập nhật số lượng. =====
@@ -516,14 +543,41 @@ public final class FormPhieuSuaChua extends JPanel {
 
         // ===== PHƯƠNG THỨC: field(String) — Tạo thành phần nhập liệu cho một trường. =====
         public static JTextField field(String hint) {
-            JTextField txtT = new JTextField();
-            txtT.putClientProperty("JTextField.placeholderText", hint);
-            txtT.setFont(font(13, false));
-            txtT.setForeground(TEXT);
-            txtT.setBorder(
-                    new CompoundBorder(new LineBorder(LINE, 1, true), new EmptyBorder(10, 12, 10, 12)));
-            return txtT;
-        }
+	            JTextField txtT = new JTextField() {
+					private static final long serialVersionUID = 1L;
+	
+					@Override
+	                protected void paintComponent(Graphics g) {
+			            // Vẽ ô nhập liệu bình thường.
+						super.paintComponent(g);
+	                    // ô chưa nhập chữ thì hiện gợi ý
+	                    if (getText().isEmpty() && hint != null && !hint.isEmpty()) {
+	                        Graphics2D g2 = (Graphics2D) g.create();
+	                        g2.setFont(getFont());
+	                        // xám nhạt
+	                        g2.setColor(new Color(0x9AA7A9));
+	                        // xác định vị trí chữ trong ô
+	                        Insets insets = getInsets();
+	                        int y = (getHeight() - g2.getFontMetrics().getHeight()) / 2
+	                                + g2.getFontMetrics().getAscent();
+	
+	                        g2.drawString(hint, insets.left, y);
+	                        g2.dispose();
+	                    }
+	                }
+	            };
+	
+	            txtT.setFont(font(13, false));
+	            txtT.setForeground(TEXT);
+	            txtT.setBorder(
+	                new CompoundBorder(
+	                    new LineBorder(LINE, 1, true),
+	                    new EmptyBorder(10, 12, 10, 12)
+	                )
+	            );
+	
+	            return txtT;
+	        }
 
         // ===== PHƯƠNG THỨC: table(DefaultTableModel) — Lấy bảng dữ liệu tương ứng với màn hình. =====
         public static JTable table(DefaultTableModel m) {

@@ -152,8 +152,8 @@ final class BieuMauKhachHang extends JPanel {
         docCot(inputs, values, "gioiTinh", "Giới tính", "bit:", true);
         docCot(inputs, values, "email", "Email", "varchar:254", true);
         if (values.get("email") instanceof String email
-                && !email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
-            throw new ThongBaoLoiSQL.Issue("email", "Email không đúng định dạng.");
+                && !email.matches("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.(?:com|vn)")) {
+            throw new ThongBaoLoiSQL.Issue("email", "Email phải đúng định dạng và kết thúc bằng .com hoặc .vn.");
         }
         docCot(inputs, values, "diaChi", "Địa chỉ", "nvarchar:255", false);
         for (Map.Entry<String, Object> e : values.entrySet()) {

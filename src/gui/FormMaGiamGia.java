@@ -13,29 +13,19 @@ import javax.swing.border.*;
 import javax.swing.table.*;
 
 // ===== GUI: FormMaGiamGia =====
-/** Danh sách và biểu mẫu sử dụng dữ liệu SQL Server thực tế. */
+/** Danh sách mã giảm giá từ SQL Server. */
 public final class FormMaGiamGia extends JPanel {
     private static final String[] CAC_COT = new String[] { "maGiamGia", "maKhachHang", "mucGiam", "ngayTao",
             "ngayHetHan", "trangThai", "mocDiem", "ngayBatDauChuKy" };
-    private static final Map<String, String> KIEU_COT = Map.ofEntries(Map.entry("maGiamGia", "varchar"),
-            Map.entry("maKhachHang", "varchar"), Map.entry("mucGiam", "decimal"),
-            Map.entry("ngayTao", "datetime2"), Map.entry("ngayHetHan", "datetime2"),
-            Map.entry("trangThai", "nvarchar"), Map.entry("mocDiem", "int"),
-            Map.entry("ngayBatDauChuKy", "datetime2"));
-    private static final Set<String> COT_BAT_BUOC = Set.of("maGiamGia", "maKhachHang", "mucGiam", "ngayTao",
-            "ngayHetHan", "trangThai", "mocDiem", "ngayBatDauChuKy");
 
     @java.io.Serial
     private static final long serialVersionUID = 1L;
 
-    private final String tableName;
     private transient dao.MaGiamGiaDAO dao;
     private final JTable tblTable;
     private final DefaultTableModel model;
     private final JTextField txtSearch;
     private final JLabel lblCount;
-    private final String[] fields;
-    private final String[] displayFields;
     private final BoLocTrangThai statusFilters;
 
     // ===== PHƯƠNG THỨC: readObject(java.io.ObjectInputStream) — Khôi phục trạng thái đối tượng sau khi đọc từ luồng lưu. =====
@@ -62,12 +52,7 @@ public final class FormMaGiamGia extends JPanel {
         setBackground(GiaoDien.BG);
         setBorder(new EmptyBorder(26, 26, 26, 26));
 
-        tableName = "MaGiamGia";
-
         dao = new dao.MaGiamGiaDAO();
-
-        fields = CAC_COT;
-        displayFields = fields;
 
         JPanel pnlHeading = new JPanel(new GridLayout(2, 1, 0, 5));
         pnlHeading.setOpaque(false);
@@ -98,16 +83,6 @@ public final class FormMaGiamGia extends JPanel {
         pnlInput.add(lblSearchLabel, BorderLayout.WEST);
         pnlInput.add(txtSearch, BorderLayout.CENTER);
         pnlToolbar.add(pnlInput, BorderLayout.CENTER);
-
-        JButton btnAdd = GiaoDien.button("Thêm mới", GiaoDien.TEAL, Color.WHITE);
-        boolean canAdd = true;
-
-        btnAdd.setEnabled(canAdd);
-        btnAdd.addActionListener(e -> edit(false));
-
-        {
-            pnlToolbar.add(btnAdd, BorderLayout.EAST);
-        }
 
         pnlCard.add(pnlToolbar, BorderLayout.NORTH);
 
@@ -153,42 +128,10 @@ public final class FormMaGiamGia extends JPanel {
         pnlButtons.setOpaque(false);
 
         JButton btnRefresh = GiaoDien.button("Làm mới", GiaoDien.CREAM, GiaoDien.NAV);
-        JButton btnEdit = GiaoDien.button("Chỉnh sửa", GiaoDien.TEAL, Color.WHITE);
-        JButton btnDelete = GiaoDien.button("Xóa", GiaoDien.ORANGE, Color.WHITE);
-
-        final boolean canEdit = true;
-        btnEdit.setEnabled(false);
-        btnDelete.setEnabled(true);
-
-        btnRefresh.addActionListener(e -> lamMoi());
-        btnEdit.addActionListener(e -> edit(true));
-        btnDelete.addActionListener(e -> hideRecord());
-
+        btnRefresh.addActionListener(e -> load());
+        Dimension refreshSize = btnRefresh.getPreferredSize();
+        btnRefresh.setPreferredSize(new Dimension(Math.max(refreshSize.width + 14, 100), 38));
         pnlButtons.add(btnRefresh);
-
-        {
-            pnlButtons.add(btnEdit);
-
-            pnlButtons.add(btnDelete);
-        }
-
-        tblTable.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                int selected = tblTable.getSelectedRow();
-                if (selected < 0) {
-                    btnEdit.setEnabled(false);
-                } else {
-                    btnEdit.setEnabled(canEdit);
-                }
-            }
-        });
-
-        for (Component comp : pnlButtons.getComponents()) {
-            if (comp instanceof JButton btnAction) {
-                Dimension pref = btnAction.getPreferredSize();
-                btnAction.setPreferredSize(new Dimension(Math.max(pref.width + 14, 100), 38));
-            }
-        }
 
         JScrollPane scrActions = new JScrollPane(pnlButtons, ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -226,15 +169,6 @@ public final class FormMaGiamGia extends JPanel {
         load();
     }
 
-    // ===== PHƯƠNG THỨC: lamMoi() — Tải lại dữ liệu và cập nhật nội dung đang hiển thị. =====
-    private void lamMoi() {
-        txtSearch.setText("");
-        statusFilters.reset();
-        load();
-        tblTable.clearSelection();
-        tblTable.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
-    }
-
     // ===== PHƯƠNG THỨC: load() — Tải dữ liệu cho bảng hiện tại. =====
     private void load() {
         try {
@@ -244,12 +178,9 @@ public final class FormMaGiamGia extends JPanel {
 
             for (Map<String, Object> row : rows) {
 
-                Object[] values = new Object[displayFields.length];
-                for (int i = 0; i < displayFields.length; i++) {
-                    String field = displayFields[i];
-                    {
-                        values[i] = row.get(field);
-                    }
+                Object[] values = new Object[CAC_COT.length];
+                for (int i = 0; i < CAC_COT.length; i++) {
+                    values[i] = row.get(CAC_COT[i]);
                 }
 
                 model.addRow(values);
@@ -273,413 +204,16 @@ public final class FormMaGiamGia extends JPanel {
         lblCount.setText("Hiển thị: " + tblTable.getRowCount() + " / " + model.getRowCount() + " bản ghi");
     }
 
-    // ===== PHƯƠNG THỨC: edit(boolean) — Mở biểu mẫu để chỉnh sửa dữ liệu. =====
-    private void edit(boolean existing) {
-
-        if (existing) {
-            Map<String, Object> record = requireSelectedRecord("chỉnh sửa");
-            if (record == null)
-                return;
-
-        }
-
-        int row = tblTable.getSelectedRow();
-        if (existing && row < 0) {
-            JOptionPane.showMessageDialog(this, "Vui lòng chọn bản ghi.");
-            return;
-        }
-
-        int source = existing ? tblTable.convertRowIndexToModel(row) : -1;
-        String generatedId = null;
-
-        if (!existing && !fields[0].equals("VIN")) {
-            try {
-                generatedId = dao.previewNextId();
-            } catch (SQLException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể sinh mã",
-                        JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-        }
-
-        JPanel pnlForm = new JPanel(new GridBagLayout());
-        pnlForm.setBackground(Color.WHITE);
-        pnlForm.setBorder(new EmptyBorder(20, 22, 12, 22));
-
-        Map<String, JComponent> inputs = new LinkedHashMap<>();
-
-        for (int i = 0; i < fields.length; i++) {
-            String field = fields[i];
-            int column = Arrays.asList(displayFields).indexOf(field);
-            String value = existing && model.getValueAt(source, column) != null
-                    ? model.getValueAt(source, column).toString()
-                    : "";
-
-            String type = KIEU_COT.get(field);
-
-            JComponent input;
-
-            OChonThamChieu cmbReference = OChonThamChieu.create(tableName, field, value);
-            JComboBox<String> cmbOptions = taoLuaChon(field, value, existing);
-
-            if (cmbReference != null) {
-                cmbReference.selectId(value);
-                input = cmbReference;
-            } else if (cmbOptions != null) {
-                input = cmbOptions;
-            } else if (type.equals("datetime2")) {
-                input = new OChonNgay(value);
-            } else {
-                JTextField txtInput = GiaoDien.field(value);
-                txtInput.setText(value);
-
-                boolean auto = i == 0 && !existing;
-
-                if (auto)
-                    txtInput.setText(generatedId);
-
-                if (i == 0) {
-                    txtInput.setEditable(false);
-                }
-
-                if (auto || (i == 0 && existing)) {
-                    DinhDangKeThua.lock(txtInput);
-                }
-
-                input = txtInput;
-            }
-
-            inputs.put(field, input);
-
-            JPanel pnlCell = new JPanel(new BorderLayout(0, 7));
-            pnlCell.setOpaque(false);
-            pnlCell.add(GiaoDien.label(nhanCot(field) + (COT_BAT_BUOC.contains(field) ? " *" : ""), 12, true,
-                    GiaoDien.TEXT), BorderLayout.NORTH);
-
-            input.setPreferredSize(new Dimension(250, 40));
-            pnlCell.add(input, BorderLayout.CENTER);
-
-            GridBagConstraints gbc = new GridBagConstraints();
-            gbc.gridx = i % 2;
-            gbc.gridy = i / 2;
-            gbc.weightx = 1;
-            gbc.fill = GridBagConstraints.HORIZONTAL;
-            gbc.insets = new Insets(0, i % 2 == 0 ? 0 : 9, 16, i % 2 == 0 ? 9 : 0);
-            pnlForm.add(pnlCell, gbc);
-        }
-
-        JScrollPane scrSc = new JScrollPane(pnlForm);
-        scrSc.setBorder(null);
-        scrSc.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-
-        int formH = pnlForm.getPreferredSize().height + 8;
-        scrSc.setPreferredSize(new Dimension(700, Math.min(540, formH)));
-
-        JDialog winDialog = new JDialog(SwingUtilities.getWindowAncestor(this),
-                existing ? "Chỉnh sửa thông tin" : "Thêm thông tin mới",
-                Dialog.ModalityType.APPLICATION_MODAL);
-        winDialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-
-        JPanel pnlContent = new JPanel(new BorderLayout(0, 12));
-        pnlContent.setBorder(new EmptyBorder(12, 12, 12, 12));
-        pnlContent.add(scrSc, BorderLayout.CENTER);
-
-        JPanel pnlActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
-        JButton btnSave = GiaoDien.button("Lưu", GiaoDien.TEAL, Color.WHITE);
-        JButton btnCancel = GiaoDien.button("Hủy", GiaoDien.CREAM, GiaoDien.NAV);
-
-        btnSave.setPreferredSize(new Dimension(115, 40));
-        btnCancel.setPreferredSize(new Dimension(115, 40));
-        pnlActions.add(btnSave);
-        pnlActions.add(btnCancel);
-        pnlContent.add(pnlActions, BorderLayout.SOUTH);
-
-        winDialog.setContentPane(pnlContent);
-        winDialog.getRootPane().setDefaultButton(btnSave);
-        winDialog.getRootPane().registerKeyboardAction(e -> winDialog.dispose(),
-                KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
-                JComponent.WHEN_IN_FOCUSED_WINDOW);
-        btnCancel.addActionListener(e -> winDialog.dispose());
-
-        String[] expectedId = { generatedId };
-        Map<JComponent, javax.swing.border.Border> borders = new LinkedHashMap<>();
-
-        for (JComponent input : inputs.values()) {
-            borders.put(input, input.getBorder());
-        }
-
-        btnSave.addActionListener(e -> {
-            btnSave.setEnabled(false);
-            borders.forEach(JComponent::setBorder);
-
-            try {
-
-                Map<String, Object> values = kiemTraDuLieu(inputs);
-
-                if (existing) {
-                    dao.update(model.getValueAt(source, 0).toString(), values);
-                } else {
-                    dao.insert(values, expectedId[0]);
-                }
-
-                winDialog.dispose();
-                load();
-            } catch (SQLException ex) {
-                String field = ThongBaoLoiSQL.errorField(ex, tableName);
-                String message = ex.getMessage();
-
-                if (!existing && fields[0].equals(field)) {
-                    try {
-                        expectedId[0] = dao.previewNextId();
-                        ((JTextField) inputs.get(field)).setText(expectedId[0]);
-                        message = "Mã đã thay đổi. Mã mới là " + expectedId[0]
-                                + ". Dữ liệu bạn nhập vẫn được giữ nguyên;" + " vui lòng nhấn Lưu lại.";
-                    } catch (SQLException refreshError) {
-                        message = message + "\nKhông lấy được mã mới: " + refreshError.getMessage();
-                    }
-                } else if (field != null) {
-                    String label = nhanCot(field);
-
-                    if (ex.getErrorCode() == 2601 || ex.getErrorCode() == 2627) {
-                        message = label + " đã tồn tại. Vui lòng nhập giá trị khác.";
-                    } else if (ex.getErrorCode() == 547 && message != null && message.contains("FK_")) {
-                        message = label + " không tồn tại hoặc không hợp lệ." + " Vui lòng kiểm tra lại.";
-                    }
-                }
-
-                JComponent invalid = inputs.get(field);
-                if (invalid != null) {
-                    invalid.setBorder(BorderFactory.createLineBorder(GiaoDien.ORANGE, 2));
-                }
-
-                JOptionPane.showMessageDialog(winDialog,
-                        message == null ? "Không thể lưu." + " Vui lòng kiểm tra lại thông tin." : message,
-                        "Không thể lưu", JOptionPane.ERROR_MESSAGE);
-
-                JComponent target = invalid;
-                if (target == null || !target.isEnabled()
-                        || (target instanceof JTextField txtText && !txtText.isEditable())) {
-                    target = inputs.values().stream()
-                            .filter(input -> input.isEnabled()
-                                    && (!(input instanceof JTextField txtText) || txtText.isEditable()))
-                            .findFirst().orElse(btnSave);
-                }
-
-                JComponent focus = target;
-                SwingUtilities.invokeLater(() -> {
-                    focus.scrollRectToVisible(new Rectangle(0, 0, focus.getWidth(), focus.getHeight()));
-
-                    if (focus instanceof OChonNgay pnlPicker) {
-                        pnlPicker.focusCalendar();
-                    } else {
-                        focus.requestFocusInWindow();
-                        if (focus instanceof JTextField txtText) {
-                            txtText.selectAll();
-                        }
-                    }
-                });
-            } finally {
-                btnSave.setEnabled(true);
-            }
-        });
-
-        winDialog.pack();
-        winDialog.setLocationRelativeTo(null);
-        winDialog.setVisible(true);
-    }
-
-    // ===== PHƯƠNG THỨC: currentRecord() — Lấy bản ghi đang được chọn. =====
-    private Map<String, Object> currentRecord() {
-        int selected = tblTable.getSelectedRow();
-        if (selected < 0)
-            return null;
-
-        int row = tblTable.convertRowIndexToModel(selected);
-        Map<String, Object> record = new LinkedHashMap<>();
-
-        for (String field : fields) {
-            int column = Arrays.asList(displayFields).indexOf(field);
-            if (column >= 0) {
-                record.put(field, model.getValueAt(row, column));
-            }
-        }
-        return record;
-    }
-
-    // ===== PHƯƠNG THỨC: requireSelectedRecord(String) — Kiểm tra và lấy bản ghi đang được chọn. =====
-    private Map<String, Object> requireSelectedRecord(String actionDesc) {
-        Map<String, Object> record = currentRecord();
-        if (record == null) {
-            JOptionPane.showMessageDialog(this,
-                    "Vui lòng chọn một bản ghi" + (actionDesc == null ? "." : " để " + actionDesc + "."),
-                    "Chưa chọn bản ghi", JOptionPane.WARNING_MESSAGE);
-        }
-        return record;
-    }
-
-    // ===== PHƯƠNG THỨC: hideRecord() — Ẩn bản ghi đã chọn khỏi danh sách. =====
-    private void hideRecord() {
-        int row = tblTable.getSelectedRow();
-        if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Vui lòng chọn một bản ghi để xóa.", "Chưa chọn bản ghi",
-                    JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        if (JOptionPane.showConfirmDialog(this,
-                "Bạn chắc chắn muốn xoá dòng này" + " ra khỏi danh sách hiển thị?", "Xác nhận",
-                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
-            return;
-        }
-
-        try {
-            dao.softDelete(model.getValueAt(tblTable.convertRowIndexToModel(row), 0).toString());
-            load();
-        } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi SQL", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
     // ===== PHƯƠNG THỨC: getStatusFilterCombo() — Lấy trạng thái bộ lọc combo. =====
     public JComboBox<String> getStatusFilterCombo() {
         String statusField = "trangThai";
-        int column = Arrays.asList(displayFields).indexOf(statusField);
+        int column = Arrays.asList(CAC_COT).indexOf(statusField);
         return column >= 0 ? statusFilters.getFilter(column) : null;
     }
 
     // ===== PHƯƠNG THỨC: getTable() — Lấy bảng. =====
     public JTable getTable() {
         return tblTable;
-    }
-
-    // ===== PHƯƠNG THỨC: kiemTraDuLieu(Map<String,JComponent>) — Kiểm tra dữ liệu. =====
-    private static Map<String, Object> kiemTraDuLieu(Map<String, JComponent> inputs)
-            throws java.sql.SQLException {
-        Map<String, Object> values = new LinkedHashMap<>();
-        docCot(inputs, values, "maKhachHang", "Mã khách hàng", "varchar:5", true);
-        docCot(inputs, values, "mucGiam", "Mức giảm", "decimal:5,2", true);
-        docCot(inputs, values, "ngayTao", "Ngày tạo", "datetime2:0", true);
-        docCot(inputs, values, "ngayHetHan", "Ngày hết hạn", "datetime2:0", true);
-        docCot(inputs, values, "trangThai", "Trạng thái", "nvarchar:50", true);
-        docCot(inputs, values, "mocDiem", "Mốc điểm", "int:", true);
-        docCot(inputs, values, "ngayBatDauChuKy", "Ngày đầu chu kỳ", "datetime2:0", true);
-        if (values.get("ngayTao") instanceof java.util.Date from
-                && values.get("ngayHetHan") instanceof java.util.Date to && to.before(from)) {
-            throw new ThongBaoLoiSQL.Issue("ngayHetHan", "Ngày hết hạn không được trước ngày tạo.");
-        }
-        for (Map.Entry<String, Object> e : values.entrySet()) {
-            String field = e.getKey();
-            Object value = e.getValue();
-            if (value == null)
-                continue;
-            String raw = value.toString().trim();
-            if (value instanceof Number number) {
-                java.math.BigDecimal n = new java.math.BigDecimal(number.toString());
-
-                if (field.equals("mucGiam") && n.compareTo(new java.math.BigDecimal("100")) > 0)
-                    throw new ThongBaoLoiSQL.Issue(field, "Mức giảm phải từ 0 đến 100%.");
-
-            }
-
-            if (field.equals("maKhachHang") && !raw.matches("KH[0-9]{3}"))
-                throw new ThongBaoLoiSQL.Issue(field, "Mã khách hàng phải có dạng KH001.");
-
-            if (field.equals("maGiamGia") && !raw.matches("MGG[0-9]{3}"))
-                throw new ThongBaoLoiSQL.Issue(field, "Mã giảm giá phải có dạng MGG001.");
-
-        }
-        if (values.get("ngayTao") instanceof java.util.Date start
-                && values.get("ngayHetHan") instanceof java.util.Date end && !end.after(start)) {
-            throw new ThongBaoLoiSQL.Issue("ngayHetHan", "Ngày kết thúc không hợp lệ.");
-        }
-        return values;
-    }
-
-    // ===== PHƯƠNG THỨC: docCot(Map<String,JComponent>, Map<String,Object>, String, String, String, boolean) — Đọc, kiểm tra và chuyển giá trị của một cột biểu mẫu. =====
-    private static void docCot(Map<String, JComponent> inputs, Map<String, Object> values,
-            String field, String label, String specification, boolean required) throws ThongBaoLoiSQL.Issue {
-        if (!inputs.containsKey(field)) return;
-        if (inputs.get(field) instanceof OChonThamChieu cmbCombo) cmbCombo.validateSelection();
-        if(inputs.get(field) instanceof JCheckBox checkBox) {
-            values.put(field,checkBox.isSelected());
-            return;
-        }
-        String raw = docVanBan(inputs.get(field));
-        if (raw.isEmpty()) {
-            if (required) throw new ThongBaoLoiSQL.Issue(field, "Vui lòng nhập " + label.toLowerCase() + ".");
-            values.put(field, null);
-            return;
-        }
-        String[] spec = specification.split(":", 2);
-        Object value;
-        try {
-            value = switch (spec[0]) {
-                case "int" -> Integer.valueOf(raw);
-                case "decimal" -> new java.math.BigDecimal(raw);
-                case "datetime", "datetime2" -> java.sql.Timestamp.valueOf(raw.length() == 10 ? raw + " 00:00:00" : raw);
-                case "date" -> java.sql.Date.valueOf(raw);
-                case "bit" -> {
-                    if (!raw.equals("Nam") && !raw.equals("Nữ")) throw new IllegalArgumentException();
-                    yield raw.equals("Nam");
-                }
-                default -> raw;
-            };
-        } catch (IllegalArgumentException ex) {
-            String expected = spec[0].equals("int") ? "số nguyên hợp lệ"
-                    : spec[0].equals("decimal") ? "số hợp lệ, dùng dấu chấm cho phần thập phân" : "ngày hợp lệ";
-            throw new ThongBaoLoiSQL.Issue(field, label + " phải là " + expected + ".");
-        }
-        if ((spec[0].equals("varchar") || spec[0].equals("nvarchar"))
-                && raw.length() > Integer.parseInt(spec[1].trim())) {
-            throw new ThongBaoLoiSQL.Issue(field, label + " không được vượt quá " + spec[1].trim() + " ký tự.");
-        }
-        if (value instanceof Number number) {
-            java.math.BigDecimal numberValue = new java.math.BigDecimal(number.toString());
-            if (numberValue.signum() < 0) throw new ThongBaoLoiSQL.Issue(field, label + " không được âm.");
-            if (spec[0].equals("decimal")) {
-                String[] size = spec[1].split(",");
-                int precision = Integer.parseInt(size[0].trim());
-                int scale = Integer.parseInt(size[1].trim());
-                java.math.BigDecimal normalized = numberValue.stripTrailingZeros();
-                if (Math.max(0, normalized.precision() - normalized.scale()) > precision - scale
-                        || Math.max(0, normalized.scale()) > scale) {
-                    throw new ThongBaoLoiSQL.Issue(field, label + " chỉ nhận tối đa " + (precision - scale)
-                            + " chữ số phần nguyên và " + scale + " chữ số thập phân.");
-                }
-            }
-        }
-        values.put(field, value);
-    }
-
-    // ===== PHƯƠNG THỨC: taoLuaChon(String, String, boolean) — Tạo lua chon. =====
-    private static JComboBox<String> taoLuaChon(String field, String value, boolean existing) {
-        if (Set.of("mucGiam", "mocDiem").contains(field)) return OChonTimKiem.chonDanhMuc("MaGiamGia", field, value);
-        String[] choices = switch (field) {
-        case "trangThai" -> new String[] { "Đang hiệu lực", "Hết hạn", "Đã sử dụng" };
-        default -> null;
-        };
-        if (choices == null)
-            return null;
-        JComboBox<String> combo = new OChonTimKiem<>(choices);
-        combo.setFont(GiaoDien.font(12, false));
-        combo.setEditable(false);
-        if (existing) {
-            if (value == null || value.isEmpty()) {
-                combo.setSelectedIndex(-1);
-            } else {
-                boolean found = false;
-                for (int i = 0; i < combo.getItemCount(); i++) {
-                    if (value.equals(combo.getItemAt(i))) {
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found)
-                    combo.addItem(value);
-                combo.setSelectedItem(value);
-            }
-        }
-        return combo;
     }
 
     private static final class BoCucBang {
@@ -759,7 +293,6 @@ public final class FormMaGiamGia extends JPanel {
         private static final Color NAV = new Color(0x13272E);
         private static final Color TEAL = new Color(0x487674);
         private static final Color CREAM = new Color(0xE8C69B);
-        private static final Color ORANGE = new Color(0xCB6330);
         private static final Color BG = new Color(0xF4F7F6);
         private static final Color WHITE = Color.WHITE;
         private static final Color TEXT = new Color(0x21383C);
@@ -1028,24 +561,6 @@ public final class FormMaGiamGia extends JPanel {
         case "ngayBatDauChuKy" -> "Ngày đầu chu kỳ";
         default -> field;
         };
-    }
-
-    // ===== PHƯƠNG THỨC: docVanBan(javax.swing.JComponent) — Lấy văn bản từ thành phần nhập liệu. =====
-    private static String docVanBan(javax.swing.JComponent control) {
-        if (control instanceof OChonNgay pnlPicker)
-            return pnlPicker.getDateText();
-        if (control instanceof OChonThamChieu cmbCombo)
-            return cmbCombo.selectedId();
-        if (control instanceof javax.swing.JComboBox<?> cmbCombo)
-            return cmbCombo.getSelectedItem() == null ? "" : cmbCombo.getSelectedItem().toString().trim();
-        if (control instanceof javax.swing.JTextField txtField)
-            return txtField.getText().trim();
-        if (control instanceof javax.swing.JPanel pnlPanel) {
-            for (java.awt.Component component : pnlPanel.getComponents())
-                if (component instanceof javax.swing.JRadioButton radRadio && radRadio.isSelected())
-                    return radRadio.getText();
-        }
-        return "";
     }
 
 }
