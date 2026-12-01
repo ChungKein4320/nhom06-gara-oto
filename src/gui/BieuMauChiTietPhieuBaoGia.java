@@ -1,15 +1,13 @@
 package gui;
 
-import java.util.List;
-import javax.swing.border.*;
-import java.sql.*;
-import java.math.BigDecimal;
 import connectDB.KetNoiCSDL;
-
 import java.awt.*;
-import java.sql.SQLException;
+import java.math.BigDecimal;
+import java.sql.*;
 import java.util.*;
+import java.util.List;
 import javax.swing.*;
+import javax.swing.border.*;
 
 // ===== GUI: BieuMauChiTietPhieuBaoGia =====
 final class BieuMauChiTietPhieuBaoGia extends JPanel {
@@ -144,10 +142,6 @@ final class BieuMauChiTietPhieuBaoGia extends JPanel {
         return kiemTraDuLieu(inputs);
     }
     // ===== PHƯƠNG THỨC: lockField(String) — Khóa trường dữ liệu để không cho chỉnh sửa. =====
-    void lockField(String field) {
-        if (inputs.get(field) != null)
-            DinhDangKeThua.lock(inputs.get(field));
-    }
 
     // ===== PHƯƠNG THỨC: getPreferredSize() — Tính kích thước ưu tiên của thành phần. =====
     @Override

@@ -219,8 +219,6 @@ public class PhieuTiepNhanDAO implements DuLieuDAO {
             } else {
                 Map<String, Object> currentVehicle = lock(conn, "PhuongTien", resolvedVin);
                 BigDecimal currentOdometer = (BigDecimal) currentVehicle.get("soKM");
-                require(odometer.compareTo(currentOdometer) >= 0,
-                        "Số ODO tiếp nhận không được thấp hơn số km đang lưu của phương tiện.");
                 if (odometer.compareTo(currentOdometer) > 0)
                     execute(conn, "UPDATE dbo.PhuongTien SET soKM=? WHERE VIN=?", odometer, resolvedVin);
             }

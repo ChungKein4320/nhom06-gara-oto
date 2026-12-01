@@ -1,20 +1,13 @@
 package gui;
 
-import java.util.Locale;
-import java.time.format.DateTimeFormatter;
-import java.text.*;
-import javax.swing.table.TableColumn;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.SwingUtilities;
-import java.awt.event.ComponentEvent;
-import java.awt.event.ComponentAdapter;
-import java.awt.Component;
-
 import connectDB.KetNoiCSDL;
 import dao.*;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.sql.*;
+import java.text.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
 import javax.swing.*;
@@ -43,12 +36,8 @@ final class TrinhSuaPhieuBaoGia {
     static void view(Component parent, String table, Map<String, Object> header) {
         open(parent, table, header, List.of(), true, null, null);
     }
-
     // ===== PHƯƠNG THỨC: review(Component, String, Map<String,Object>, VaiTro, String) — Mở chức năng xem xét và xử lý chứng từ. =====
-    static void review(Component parent, String table, Map<String, Object> header, VaiTro role,
-            String employeeId) {
-        view(parent, table, header);
-    }
+
 
     // ===== PHƯƠNG THỨC: getWindowOwner(Component) — Lấy cửa sổ owner. =====
     private static Window getWindowOwner(Component parent) {

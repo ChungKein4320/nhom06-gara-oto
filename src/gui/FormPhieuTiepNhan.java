@@ -1,18 +1,17 @@
 package gui;
 
-import java.time.format.DateTimeFormatter;
-import java.text.*;
-import javax.swing.table.*;
-import javax.swing.border.*;
-
-import java.awt.event.ComponentEvent;
-import java.awt.event.ComponentAdapter;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.sql.SQLException;
+import java.text.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import javax.swing.*;
+import javax.swing.border.*;
+import javax.swing.table.*;
 
 // ===== GUI: FormPhieuTiepNhan =====
 /** Danh sách và biểu mẫu sử dụng dữ liệu SQL Server thực tế. */
@@ -336,7 +335,6 @@ public final class FormPhieuTiepNhan extends JPanel {
             }
             TrinhSuaPhieuTiepNhan.show(this, tableName, record, role, employeeId);
             load();
-            return;
         }
 
     }

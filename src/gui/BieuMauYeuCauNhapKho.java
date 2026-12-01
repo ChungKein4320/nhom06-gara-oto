@@ -1,11 +1,10 @@
 package gui;
 
-import javax.swing.border.*;
-
 import java.awt.*;
 import java.sql.SQLException;
 import java.util.*;
 import javax.swing.*;
+import javax.swing.border.*;
 
 /**
  * ============================================================================
@@ -34,20 +33,10 @@ final class BieuMauYeuCauNhapKho extends JPanel {
             Map.entry("ghiChu", "nvarchar"));
     private static final Set<String> COT_BAT_BUOC = Set.of("maYCNK", "maNCC", "maNhanVien", "ngayTao",
             "trangThai");
-    private static final String KHOA_CHINH = "maYCNK";
-
     private static final long serialVersionUID = 1L;
     private final Map<String, JComponent> inputs = new LinkedHashMap<>();
-
     // ===== NHÓM 1: KHỞI TẠO GIAO DIỆN BIỂU MẪU ĐẦU PHIẾU =====
-
-    BieuMauYeuCauNhapKho(String table, Map<String, Object> row, Set<String> excluded) {
-        this(table, row, excluded, false);
-    }
-
-    BieuMauYeuCauNhapKho(String table, Map<String, Object> row, Set<String> excluded, boolean readOnly) {
-        this(table, row, excluded, readOnly, isExisting(table, row));
-    }
+    // ===== NHÓM 1: KHỞI TẠO GIAO DIỆN BIỂU MẪU ĐẦU PHIẾU =====
 
     BieuMauYeuCauNhapKho(String table, Map<String, Object> row, Set<String> excluded, boolean readOnly,
             boolean existing) {
@@ -120,14 +109,8 @@ final class BieuMauYeuCauNhapKho extends JPanel {
             index++;
         }
     }
-
     // Kiểm tra bản ghi đầu phiếu đã có mã maYCNK hay là phiếu tạo mới.
-    static boolean isExisting(String table, Map<String, Object> row) {
-        if (row == null || row.isEmpty())
-            return false;
-        Object val = row.get(KHOA_CHINH);
-        return val != null && !String.valueOf(val).trim().isEmpty();
-    }
+
 
     // ===== NHÓM 2: ĐỌC DỮ LIỆU, KHÓA TRƯỜNG & KIỂM TRA HỢP LỆ =====
 

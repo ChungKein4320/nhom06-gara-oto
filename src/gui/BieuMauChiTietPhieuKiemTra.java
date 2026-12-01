@@ -1,11 +1,10 @@
 package gui;
 
-import javax.swing.border.*;
-
 import java.awt.*;
 import java.sql.SQLException;
 import java.util.*;
 import javax.swing.*;
+import javax.swing.border.*;
 
 // ===== GUI: BieuMauChiTietPhieuKiemTra =====
 final class BieuMauChiTietPhieuKiemTra extends JPanel {
@@ -117,10 +116,6 @@ final class BieuMauChiTietPhieuKiemTra extends JPanel {
         return kiemTraDuLieu(inputs);
     }
     // ===== PHƯƠNG THỨC: lockField(String) — Khóa trường dữ liệu để không cho chỉnh sửa. =====
-    void lockField(String field) {
-        if (inputs.get(field) != null)
-            DinhDangKeThua.lock(inputs.get(field));
-    }
 
     // ===== PHƯƠNG THỨC: getPreferredSize() — Tính kích thước ưu tiên của thành phần. =====
     @Override

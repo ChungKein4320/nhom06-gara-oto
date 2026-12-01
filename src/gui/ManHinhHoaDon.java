@@ -1,27 +1,18 @@
 package gui;
 
-import java.time.format.DateTimeFormatter;
-import java.text.*;
-import javax.swing.table.*;
-import javax.swing.border.*;
-import javax.swing.table.TableColumn;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.SwingUtilities;
-import java.awt.event.ComponentEvent;
-import java.awt.event.ComponentAdapter;
-import java.awt.Component;
-
 import connectDB.KetNoiCSDL;
 import entity.HoaDon;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.print.PrinterException;
 import java.sql.*;
-import java.text.NumberFormat;
+import java.text.*;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableModel;
+import javax.swing.border.*;
+import javax.swing.table.*;
 
 // ===== GUI: MÀN HÌNH HÓA ĐƠN =====
 
@@ -52,9 +43,18 @@ public final class ManHinhHoaDon extends JPanel {
     private String scannedCustomer, invoiceCustomer, loadedInvoice;
     private final DefaultTableModel services = model();
     private final NumberFormat money = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
-    private final DefaultTableModel parts=new DefaultTableModel(new String[]{"STT","Mã","Tên","Số lượng","Đơn giá","Thành tiền","Ngày hết hạn bảo hành"},0){
-    // ===== PHƯƠNG THỨC: isCellEditable(int, int) — Kiểm tra ô bảng có cho phép chỉnh sửa không. =====
-    @Override public boolean isCellEditable(int row,int column){return false;}};
+    private final java.util.List<Integer> partsWarrantyMonths = new java.util.ArrayList<>();
+    private Timestamp invoiceCreatedAt;
+    private final DefaultTableModel parts = new DefaultTableModel(
+            new String[] { "STT", "Mã", "Tên", "Số lượng", "Đơn giá", "Thành tiền", "Thời hạn bảo hành",
+                    "Ngày hết hạn bảo hành" },
+            0) {
+        // ===== PHƯƠNG THỨC: isCellEditable(int, int) — Kiểm tra ô bảng có cho phép chỉnh sửa không. =====
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+    };
     // ===== KHỞI TẠO VÀ XỬ LÝ GIAO DIỆN =====
 
     // ===== KHỞI TẠO ĐỐI TƯỢNG: ManHinhHoaDon() — Khởi tạo đối tượng và thiết lập trạng thái ban đầu. =====
@@ -280,6 +280,8 @@ public final class ManHinhHoaDon extends JPanel {
         loadedInvoice = id;
         services.setRowCount(0);
         parts.setRowCount(0);
+        partsWarrantyMonths.clear();
+        invoiceCreatedAt = null;
         for (JLabel lblLabel : lblInfo)
             lblLabel.setText("—");
         for (JLabel lblLabel : lblTotals)
@@ -327,6 +329,7 @@ public final class ManHinhHoaDon extends JPanel {
                         showRepairInfo(repair != null);
                         lblInfo[4].setText(result.getTimestamp("ngayLap").toLocalDateTime()
                                 .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+                        invoiceCreatedAt = result.getTimestamp("ngayLap");
                         lblInfo[5].setText(result.getString("trangThaiThanhToan"));
                         String coupon = result.getString("maGiamGia");
                         couponId = coupon;
@@ -352,6 +355,7 @@ public final class ManHinhHoaDon extends JPanel {
                 }
             }
             String detailSql = "SELECT ct.maDichVu, dv.tenDichVu, " + "ct.maPhuTung, pt.tenPhuTung, "
+                    + "pt.thoiHanBaoHanh AS thoiHanBaoHanhPhuTung, "
                     + "ct.soLuong, ct.donGia, " + "sc.maPSC AS maPSCBoHanh, "
                     + "sc.thoiHanBaoHanh, sc.ngayHetHanBaoHanh " + "FROM dbo.ChiTietHoaDon ct "
                     + "JOIN dbo.HoaDon h ON h.maHoaDon=ct.maHoaDon "
@@ -375,21 +379,45 @@ public final class ManHinhHoaDon extends JPanel {
                                     format(price * quantity) });
                         } else {
                             Timestamp warrantyEnd = result.getTimestamp("ngayHetHanBaoHanh");
+                            String repairWarrantyId = result.getString("maPSCBoHanh");
+                            int partWarrantyMonths = result.getInt("thoiHanBaoHanhPhuTung");
+                            if (result.wasNull())
+                                partWarrantyMonths = 0;
+                            partsWarrantyMonths.add(partWarrantyMonths);
+                            int repairWarrantyMonths = result.getInt("thoiHanBaoHanh");
+                            boolean missingRepairWarrantyMonths = result.wasNull();
+                            boolean partsSale = "Bán phụ tùng".equals(printInfo.get("Loại hóa đơn"));
+                            int warrantyMonths = partsSale ? partWarrantyMonths : repairWarrantyMonths;
+                            boolean noRepairWarrantyRow = missingRepairWarrantyMonths && !partsSale;
+                            String warrantyDurationText;
                             String warrantyText;
 
-                            if (result.getString("maPSCBoHanh") == null) {
+                            if (partsSale) {
+                                warrantyDurationText = warrantyMonths > 0 ? warrantyMonths + " tháng"
+                                        : "Không bảo hành";
+                                warrantyText = warrantyMonths > 0 && invoiceCreatedAt != null
+                                        ? dao.InvoiceMath.warrantyEnd(invoiceCreatedAt.toLocalDateTime(),
+                                                warrantyMonths)
+                                                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                                        : "—";
+                            } else if (repairWarrantyId == null || noRepairWarrantyRow) {
+                                warrantyDurationText = "—";
                                 warrantyText = "—";
-                            } else if (result.getInt("thoiHanBaoHanh") == 0) {
+                            } else if (warrantyMonths == 0) {
+                                warrantyDurationText = "Không bảo hành";
                                 warrantyText = "Không bảo hành";
                             } else if (warrantyEnd == null) {
+                                warrantyDurationText = warrantyMonths + " tháng";
                                 warrantyText = "Chưa xác định";
                             } else {
+                                warrantyDurationText = warrantyMonths + " tháng";
                                 warrantyText = warrantyEnd.toLocalDateTime()
                                         .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
                             }
 
                             parts.addRow(new Object[] { partIndex++, partCode, result.getString("tenPhuTung"),
-                                    quantity, format(price), format(price * quantity), warrantyText });
+                                    quantity, format(price), format(price * quantity), warrantyDurationText,
+                                    warrantyText });
                         }
                     }
                 }
@@ -586,6 +614,7 @@ public final class ManHinhHoaDon extends JPanel {
         paper.setImageableArea(36, 36, width - 72, height - 72);
         java.awt.print.PageFormat format = job.defaultPage();
         format.setPaper(paper);
+        format.setOrientation(java.awt.print.PageFormat.PORTRAIT);
         job.setPrintable(
                 document.getPrintable(null,
                         new java.text.MessageFormat("Hóa đơn " + invoiceId() + " — Trang {0}")),
@@ -629,7 +658,8 @@ public final class ManHinhHoaDon extends JPanel {
         if (services.getRowCount() > 0)
             appendPrintTable(html, "I. DỊCH VỤ / TIỀN CÔNG", services);
         if (parts.getRowCount() > 0)
-            appendPrintTable(html, services.getRowCount() > 0 ? "II. PHỤ TÙNG SỬ DỤNG" : "PHỤ TÙNG", parts);
+            appendPrintTable(html, services.getRowCount() > 0 ? "II. PHỤ TÙNG SỬ DỤNG" : "PHỤ TÙNG",
+                    sale ? salePartsPrintModel() : parts);
         html.append("<table cellspacing='0'><tr><td width='45%' valign='top'><h2>THÔNG TIN THANH TOÁN</h2>");
         html.append("<p><b>Phương thức:</b> ").append(escapeHtml(printInfo.get("Phương thức thanh toán")))
                 .append("</p><p><b>Trạng thái:</b> ").append(escapeHtml(lblInfo[5].getText()))
@@ -671,13 +701,13 @@ public final class ManHinhHoaDon extends JPanel {
 
         String[] widths;
 
-        if (model.getColumnCount() == 7) {
-            // Bảng phụ tùng: 7 cột
-            widths = new String[] { "5%", "10%", "25%", "8%", "15%", "17%", "20%" };
-        } else {
-            // Bảng dịch vụ: 6 cột
-            widths = new String[] { "5%", "10%", "35%", "10%", "19%", "21%" };
-        }
+        widths = switch (model.getColumnCount()) {
+            case 8 -> new String[] { "5%", "9%", "21%", "7%", "13%", "15%", "13%", "17%" };
+            case 7 -> new String[] { "5%", "10%", "25%", "8%", "15%", "17%", "20%" };
+            default -> new String[] { "5%", "10%", "35%", "10%", "19%", "21%" };
+        }; // Bảng phụ tùng bán: thời hạn và ngày hết hạn bảo hành.
+        // Bảng phụ tùng: 7 cột
+        // Bảng dịch vụ: 6 cột
 
         for (int column = 0; column < model.getColumnCount(); column++) {
             String width = column < widths.length ? widths[column] : "";
@@ -694,7 +724,10 @@ public final class ManHinhHoaDon extends JPanel {
             for (int column = 0; column < model.getColumnCount(); column++) {
                 Object value = model.getValueAt(row, column);
 
-                html.append("<td align='").append(column >= 4 ? "right" : column == 2 ? "left" : "center")
+                String alignment = model.getColumnCount() == 8
+                        ? (column == 2 ? "left" : column == 4 || column == 5 ? "right" : "center")
+                        : (column >= 4 ? "right" : column == 2 ? "left" : "center");
+                html.append("<td align='").append(alignment)
                         .append("'>").append(escapeHtml(value == null ? "" : value.toString()))
                         .append("</td>");
             }
@@ -703,6 +736,29 @@ public final class ManHinhHoaDon extends JPanel {
         }
 
         html.append("</table>");
+    }
+
+    // Tạo bảng in phụ tùng bán từ dữ liệu bảo hành đã nạp.
+    private DefaultTableModel salePartsPrintModel() {
+        DefaultTableModel printParts = new DefaultTableModel(
+                new String[] { "STT", "Mã", "Tên", "Số lượng", "Đơn giá", "Thành tiền", "Thời hạn bảo hành",
+                        "Ngày hết hạn bảo hành" },
+                0);
+        DateTimeFormatter dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        for (int row = 0; row < parts.getRowCount(); row++) {
+            Integer monthsObj = row < partsWarrantyMonths.size() ? partsWarrantyMonths.get(row) : null;
+            int months = monthsObj != null ? monthsObj : 0;
+            String warrantyDuration = months > 0 ? months + " tháng" : "Không bảo hành";
+            String warrantyExpiry = "—";
+            if (months > 0 && invoiceCreatedAt != null) {
+            warrantyExpiry = dao.InvoiceMath.warrantyEnd(invoiceCreatedAt.toLocalDateTime(), months)
+                .format(dateFormat);
+            }
+            printParts.addRow(new Object[] { parts.getValueAt(row, 0), parts.getValueAt(row, 1),
+                parts.getValueAt(row, 2), parts.getValueAt(row, 3), parts.getValueAt(row, 4),
+                parts.getValueAt(row, 5), warrantyDuration, warrantyExpiry });
+        }
+        return printParts;
     }
 
     // ===== PHƯƠNG THỨC: display(String) — Hiển thị dữ liệu được truyền vào. =====

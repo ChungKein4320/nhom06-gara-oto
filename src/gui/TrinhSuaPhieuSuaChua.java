@@ -1,20 +1,13 @@
 package gui;
 
-import java.util.Locale;
-import java.time.format.DateTimeFormatter;
-import java.text.*;
-import javax.swing.table.TableColumn;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.SwingUtilities;
-import java.awt.event.ComponentEvent;
-import java.awt.event.ComponentAdapter;
-import java.awt.Component;
-
 import connectDB.KetNoiCSDL;
 import dao.*;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.sql.*;
+import java.text.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
 import javax.swing.*;
@@ -43,12 +36,8 @@ final class TrinhSuaPhieuSuaChua {
     static void view(Component parent, String table, Map<String, Object> header) {
         open(parent, table, header, List.of(), true, null, null);
     }
-
     // ===== PHƯƠNG THỨC: review(Component, String, Map<String,Object>, VaiTro, String) — Mở chức năng xem xét và xử lý chứng từ. =====
-    static void review(Component parent, String table, Map<String, Object> header, VaiTro role,
-            String employeeId) {
-        openReview(parent, table, header, role, employeeId);
-    }
+
 
     // ===== PHƯƠNG THỨC: getWindowOwner(Component) — Lấy cửa sổ owner. =====
     private static Window getWindowOwner(Component parent) {
@@ -57,146 +46,6 @@ final class TrinhSuaPhieuSuaChua {
         if (parent instanceof Window window)
             return window;
         return SwingUtilities.getWindowAncestor(parent);
-    }
-
-    // ===== PHƯƠNG THỨC: openReview(Component, String, Map<String,Object>, VaiTro, String) — Mở review. =====
-    private static void openReview(Component parent, String table, Map<String, Object> header, VaiTro role,
-            String employeeId) {
-        String pk = "maPSC";
-        String id = header == null || header.get(pk) == null ? null : String.valueOf(header.get(pk));
-        if (id == null) {
-            JOptionPane.showMessageDialog(parent, "Không tìm thấy mã phiếu cần xét duyệt.", "Lỗi",
-                    JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        List<Map<String, Object>> details = new ArrayList<>();
-        Map<String, Object> freshHeader = header;
-        try (Connection conn = KetNoiCSDL.getConnection()) {
-            var fresh = new dao.PhieuSuaChuaDAO().getAll(conn, Map.of(pk, id));
-            if (fresh.isEmpty())
-                throw new SQLException("Phiếu không còn tồn tại. Vui lòng tải lại danh sách.");
-            freshHeader = fresh.get(0);
-            details.addAll(new dao.ChiTietPhieuSuaChuaDAO().getAll(conn, Map.of(pk, id)));
-        } catch (SQLException ex) {
-            error(parent, ex);
-            return;
-        }
-
-        String status = String.valueOf(freshHeader.get("trangThai"));
-        boolean isPending = "Chờ duyệt".equals(status);
-        boolean canDecide = isPending && (role == VaiTro.QUAN_LY || role == VaiTro.ADMIN);
-
-        BieuMauPhieuSuaChua pnlHeader = new BieuMauPhieuSuaChua(table, freshHeader, Set.of(), true, true);
-
-        String[] columns = new String[] { "maDichVu", "maPhuTung", "trangThaiHangMuc", "soLuongPhuTung",
-                "soLuongCapPhat", "soLuongSuDung", "soLuongHoanTra", "ngayCapPhat", "maNhanVienCapPhat",
-                "ngayHoanTra", "maNhanVienXacNhanHoanTra", "ketQuaNghiemThu", "ngayBatDauBaoHanh",
-                "thoiHanBaoHanh", "ngayHetHanBaoHanh" };
-        DefaultTableModel model = new DefaultTableModel(new String[] { "Mã dịch vụ", "Mã phụ tùng",
-                "Trạng thái hạng mục", "Số lượng phụ tùng", "Số lượng cấp phát", "Số lượng sử dụng",
-                "Số lượng hoàn trả", "Ngày cấp phát", "Nhân viên cấp phát", "Ngày hoàn trả",
-                "Nhân viên xác nhận hoàn trả", "Kết quả nghiệm thu", "Ngày bắt đầu bảo hành",
-                "Thời hạn bảo hành", "Ngày hết hạn bảo hành" }, 0) {
-            @java.io.Serial
-            private static final long serialVersionUID = 1L;
-
-            // ===== PHƯƠNG THỨC: isCellEditable(int, int) — Kiểm tra ô bảng có cho phép chỉnh sửa không. =====
-            @Override
-            public boolean isCellEditable(int r, int c) {
-                return false;
-            }
-        };
-        JTable tblDetails = GiaoDien.table(model);
-        tblDetails.setAutoCreateRowSorter(true);
-        for (Map<String, Object> row : details) {
-            model.addRow(Arrays.stream(columns).map(row::get).toArray());
-        }
-
-        String title = (canDecide ? "Xét duyệt yêu cầu nhập kho " : "Chi tiết yêu cầu nhập kho ") + id + " ["
-                + status + "]";
-        JDialog winDialog = new JDialog(getWindowOwner(parent), title, Dialog.ModalityType.APPLICATION_MODAL);
-        JPanel pnlContent = new JPanel(new BorderLayout(0, 10));
-        pnlContent.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-
-        JScrollPane scrHeader = new JScrollPane(pnlHeader);
-        scrHeader.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scrHeader.setPreferredSize(
-                new Dimension(840, Math.min(310, pnlHeader.getPreferredSize().height + 12)));
-
-        JPanel pnlTop = new JPanel(new BorderLayout(0, 8));
-        pnlTop.add(scrHeader, BorderLayout.CENTER);
-        JLabel lblStatusInfo = GiaoDien.label(
-                "Trạng thái hiện tại: " + status
-                        + (canDecide ? " (Vui lòng thẩm định nội dung và ra quyết định)"
-                                : " (Yêu cầu đã được xử lý)"),
-                12, true, canDecide ? GiaoDien.NAV : GiaoDien.MUTED);
-        pnlTop.add(lblStatusInfo, BorderLayout.NORTH);
-        pnlContent.add(pnlTop, BorderLayout.NORTH);
-
-        JScrollPane scrDetails = new JScrollPane(tblDetails);
-        scrDetails.setPreferredSize(new Dimension(840, 240));
-        JPanel pnlDetailList = new JPanel(new BorderLayout(0, 6));
-        pnlDetailList.add(new BoLocTrangThai(tblDetails), BorderLayout.NORTH);
-        pnlDetailList.add(scrDetails, BorderLayout.CENTER);
-        pnlContent.add(pnlDetailList, BorderLayout.CENTER);
-        BoCucBang.install(tblDetails, scrDetails);
-
-        JPanel pnlButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
-
-        if (canDecide) {
-            JButton btnApprove = GiaoDien.button("Duyệt yêu cầu", GiaoDien.TEAL, Color.WHITE);
-            btnApprove.addActionListener(e -> {
-                if (JOptionPane.showConfirmDialog(winDialog,
-                        "Phê duyệt yêu cầu nhập kho " + id
-                                + "? Yêu cầu sẽ chuyển sang trạng thái Đã duyệt để đặt hàng.",
-                        "Xác nhận duyệt", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
-                    return;
-                try {
-                    dao.YeuCauNhapKhoDAO.approvePurchaseRequest(id, true, role, employeeId);
-                    JOptionPane.showMessageDialog(winDialog, "Đã duyệt yêu cầu nhập kho " + id + ".");
-                    winDialog.dispose();
-                } catch (SQLException | SecurityException ex) {
-                    JOptionPane.showMessageDialog(winDialog, ex.getMessage(), "Lỗi phê duyệt",
-                            JOptionPane.ERROR_MESSAGE);
-                }
-            });
-
-            JButton btnReject = GiaoDien.button("Từ chối yêu cầu", GiaoDien.ORANGE, Color.WHITE);
-            btnReject.addActionListener(e -> {
-                if (JOptionPane.showConfirmDialog(winDialog, "Từ chối yêu cầu nhập kho " + id + "?",
-                        "Xác nhận từ chối", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
-                    return;
-                try {
-                    dao.YeuCauNhapKhoDAO.approvePurchaseRequest(id, false, role, employeeId);
-                    JOptionPane.showMessageDialog(winDialog, "Đã từ chối yêu cầu nhập kho " + id + ".");
-                    winDialog.dispose();
-                } catch (SQLException | SecurityException ex) {
-                    JOptionPane.showMessageDialog(winDialog, ex.getMessage(), "Lỗi từ chối",
-                            JOptionPane.ERROR_MESSAGE);
-                }
-            });
-
-            pnlButtons.add(btnApprove);
-            pnlButtons.add(btnReject);
-        }
-
-        JButton btnClose = GiaoDien.button("Đóng", GiaoDien.CREAM, GiaoDien.NAV);
-        btnClose.addActionListener(e -> winDialog.dispose());
-        pnlButtons.add(btnClose);
-
-        for (Component comp : pnlButtons.getComponents()) {
-            if (comp instanceof JButton btn) {
-                Dimension pref = btn.getPreferredSize();
-                btn.setPreferredSize(new Dimension(Math.max(pref.width + 14, 100), 38));
-            }
-        }
-
-        pnlContent.add(pnlButtons, BorderLayout.SOUTH);
-        winDialog.setContentPane(pnlContent);
-        winDialog.pack();
-        winDialog.setLocationRelativeTo(null);
-        winDialog.setVisible(true);
     }
 
     // ===== PHƯƠNG THỨC: buildDialog(Component, String, Map<String,Object>, List<Map<String,Object>>, boolean, VaiTro, String) — Tạo hộp thoại hiển thị và xử lý biểu mẫu. =====
@@ -918,10 +767,7 @@ final class TrinhSuaPhieuSuaChua {
         private static final Color NAV = new Color(0x13272E);
         private static final Color TEAL = new Color(0x487674);
         private static final Color CREAM = new Color(0xE8C69B);
-        private static final Color ORANGE = new Color(0xCB6330);
         private static final Color TEXT = new Color(0x21383C);
-        private static final Color MUTED = new Color(0x718387);
-
         // ===== PHƯƠNG THỨC: font(int, boolean) — Tạo phông chữ theo cỡ và kiểu chữ. =====
         public static Font font(int size, boolean bold) {
             return new Font("Segoe UI", bold ? Font.BOLD : Font.PLAIN, size);
@@ -956,44 +802,6 @@ final class TrinhSuaPhieuSuaChua {
             lblL.setFont(font(size, bold));
             lblL.setForeground(c);
             return lblL;
-        }
-
-        // ===== PHƯƠNG THỨC: table(DefaultTableModel) — Lấy bảng dữ liệu tương ứng với màn hình. =====
-        public static JTable table(DefaultTableModel m) {
-            JTable tblT = new JTable(m) {
-                private final TableCellRenderer cells = new DinhDangBang();
-
-                // ===== PHƯƠNG THỨC: getCellRenderer(int, int) — Lấy ô renderer. =====
-                @Override
-                public TableCellRenderer getCellRenderer(int row, int column) {
-                    return cells;
-                }
-
-                // ===== PHƯƠNG THỨC: createDefaultColumnsFromModel() — Tạo các cột mặc định theo mô hình bảng. =====
-                @Override
-                public void createDefaultColumnsFromModel() {
-                    super.createDefaultColumnsFromModel();
-                    for (int i = 0; i < getColumnModel().getColumnCount(); i++) {
-                        TableColumn column = getColumnModel().getColumn(i);
-                        column.setHeaderValue(nhanCot(getModel().getColumnName(column.getModelIndex())));
-                    }
-                }
-            };
-            tblT.setRowHeight(40);
-            tblT.setShowGrid(false);
-            tblT.setIntercellSpacing(new Dimension(0, 0));
-            tblT.setSelectionBackground(new Color(0xE3F1EF));
-            tblT.setSelectionForeground(TEXT);
-            tblT.setForeground(TEXT);
-            tblT.setFont(font(12, false));
-            tblT.setFillsViewportHeight(true);
-            tblT.getTableHeader().setBackground(new Color(0xEDF3F1));
-            tblT.getTableHeader().setForeground(TEAL);
-            tblT.getTableHeader().setPreferredSize(new Dimension(0, 43));
-            tblT.getTableHeader().setReorderingAllowed(false);
-            DinhDangBang.header(tblT);
-            tblT.setDefaultEditor(Object.class, null);
-            return tblT;
         }
     }
 
