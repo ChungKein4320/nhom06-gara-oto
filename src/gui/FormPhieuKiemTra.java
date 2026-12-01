@@ -10,7 +10,7 @@ import java.util.*;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import javax.swing.*;
-[import javax.swing.border.*;
+import javax.swing.border.*;
 import javax.swing.table.*;
 
 // ===== GUI: FormPhieuKiemTra =====

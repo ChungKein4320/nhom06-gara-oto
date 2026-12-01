@@ -178,13 +178,6 @@ public final class FormHoaDon extends JPanel {
         pnlButtons.setOpaque(false);
 
         JButton btnRefresh = GiaoDien.button("Làm mới", GiaoDien.CREAM, GiaoDien.NAV);
-        JButton btnEdit = GiaoDien.button("Chỉnh sửa", GiaoDien.TEAL, Color.WHITE);
-        JButton btnDelete = GiaoDien.button("Xóa", GiaoDien.ORANGE, Color.WHITE);
-
-        final boolean canEdit = false;
-        btnEdit.setEnabled(false);
-        btnDelete.setEnabled(false);
-
         btnRefresh.addActionListener(e -> lamMoi());
 
         pnlButtons.add(btnRefresh);
@@ -194,17 +187,6 @@ public final class FormHoaDon extends JPanel {
             btnDetails.addActionListener(e -> openDocument());
             pnlButtons.add(btnDetails);
         }
-
-        tblTable.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                int selected = tblTable.getSelectedRow();
-                if (selected < 0) {
-                    btnEdit.setEnabled(false);
-                } else {
-                    btnEdit.setEnabled(canEdit);
-                }
-            }
-        });
 
         for (Component comp : pnlButtons.getComponents()) {
             if (comp instanceof JButton btnAction) {
@@ -267,6 +249,18 @@ public final class FormHoaDon extends JPanel {
     private void lenLichTimKiem() {
         lanTai++;
         henTimKiem.restart();
+    }
+
+    private void lamMoi() {
+        txtSearch.setText("");
+        statusFilters.search("");
+        JComboBox<String> paymentFilter = statusFilters
+                .getFilter(Arrays.asList(displayFields).indexOf("trangThaiThanhToan"));
+        if (paymentFilter != null)
+            paymentFilter.setSelectedItem("Tất cả");
+        load();
+        tblTable.clearSelection();
+        tblTable.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
     }
 
     private void load() {
@@ -462,7 +456,6 @@ public final class FormHoaDon extends JPanel {
         private static final Color NAV = new Color(0x13272E);
         private static final Color TEAL = new Color(0x487674);
         private static final Color CREAM = new Color(0xE8C69B);
-        private static final Color ORANGE = new Color(0xCB6330);
         private static final Color BG = new Color(0xF4F7F6);
         private static final Color WHITE = Color.WHITE;
         private static final Color TEXT = new Color(0x21383C);
