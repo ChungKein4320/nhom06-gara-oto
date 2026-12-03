@@ -288,8 +288,8 @@ public class KhachHangDAO implements DuLieuDAO {
 
             if ((field.equals("hoTenKH"))) {
 
-                if (!raw.matches("[\\p{L}\\p{M}]+(?:[ ]+[\\p{L}\\p{M}]+)*"))
-                    fail(field, "Họ tên chỉ được chứa chữ cái và khoảng trắng.");
+                if (!raw.matches("\\p{Lu}[\\p{Ll}\\p{M}]*(?: +\\p{Lu}[\\p{Ll}\\p{M}]*)+"))
+                    fail(field, "Họ tên phải có ít nhất 2 từ, mỗi từ viết hoa chữ cái đầu.");
             }
 
             if (field.equals("soDienThoai") && !raw.matches("0[35789][0-9]{8}"))

@@ -571,9 +571,9 @@ public final class FormKhachHang extends JPanel {
 	            "Họ tên khách hàng", "nvarchar:100", true);
 	
 	    if (values.get("hoTenKH") instanceof String hoTenKH
-	            && !hoTenKH.matches("[\\p{L}\\p{M}]+(?:[ ]+[\\p{L}\\p{M}]+)*")) {
+	            && !hoTenKH.matches("\\p{Lu}[\\p{Ll}\\p{M}]*(?: +\\p{Lu}[\\p{Ll}\\p{M}]*)+")) {
 	        throw new ThongBaoLoiSQL.Issue("hoTenKH",
-	                "Họ tên chỉ được chứa chữ cái và khoảng trắng.");
+	                "Họ tên phải có ít nhất 2 từ, mỗi từ viết hoa chữ cái đầu.");
 	    }
 	
 	    docCot(inputs, values, "soDienThoai",
