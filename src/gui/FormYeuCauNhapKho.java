@@ -1,5 +1,8 @@
 package gui;
 
+import connectDB.KetNoiCSDL;
+import dao.ChiTietYeuCauNhapKhoDAO;
+import dao.PhieuNhapKhoDAO;
 import dao.YeuCauNhapKhoDAO;
 import java.time.format.DateTimeFormatter;
 import java.text.*;
@@ -9,7 +12,11 @@ import javax.swing.border.*;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
@@ -18,9 +25,9 @@ import javax.swing.*;
 /**
  * Màn hình GUI: Quản lý danh sách Yêu cầu nhập kho (FormYeuCauNhapKho).
  * - Nghiệp vụ:
- *   + Nhân viên kho: Lập yêu cầu nhập kho mới, sửa yêu cầu ở trạng thái 'Chờ duyệt', xem chi tiết và bấm 'Lập phiếu nhập kho' (qua ThaoTacNghiepVu) khi yêu cầu 'Đã duyệt'.
- *   + Quản lý: Xem xét và phê duyệt / từ chối yêu cầu nhập kho ở màn hình 'Danh sách yêu cầu nhập'.
- * - Luồng chính: taiDanhSachTuCSDL() -> moFormThemHoacSua() / moChiTietPhieu() -> TrinhSuaYeuCauNhapKho.
+ *   + Nhân viên kho: Lập yêu cầu nhập kho mới, sửa yêu cầu ở trạng thái 'Chờ duyệt', xem chi tiết và bấm 'Lập phiếu nhập kho' trực tiếp khi yêu cầu 'Đã duyệt'.
+ *   + Quản lý: Xem xét và bấm 'Duyệt yêu cầu' / 'Từ chối yêu cầu' ở màn hình 'Danh sách yêu cầu nhập'.
+ * - Luồng chính: taiDanhSachTuCSDL() -> moFormThemHoacSua() / moChiTietPhieu() / xuLyPheDuyet() / lapPhieuNhapKho().
  */
 public final class FormYeuCauNhapKho extends JPanel {
     private static final String[] CAC_COT = new String[] { "maYCNK", "maNCC", "maNhanVien", "ngayTao",
@@ -161,7 +168,7 @@ public final class FormYeuCauNhapKho extends JPanel {
 
         btnEdit.setEnabled(false);
 
-        // 3. Đăng ký sự kiện cho các nút chức năng, gắn nút nghiệp vụ từ ThaoTacNghiepVu và sự kiện chọn dòng
+        // 3. Đăng ký sự kiện cho các nút chức năng (làm mới, xem chi tiết, duyệt/từ chối, lập phiếu nhập kho, chỉnh sửa)
         btnRefresh.addActionListener(e -> taiDanhSachTuCSDL());
         btnEdit.addActionListener(e -> moFormThemHoacSua(true));
 
@@ -172,27 +179,67 @@ public final class FormYeuCauNhapKho extends JPanel {
         btnDetails.addActionListener(e -> moChiTietPhieu());
         pnlButtons.add(btnDetails);
 
-        ThaoTacNghiepVu.install(pnlButtons, tableName, page, () -> layBanGhiDangChon(),
-                () -> taiDanhSachTuCSDL(), pnlButtons, role, employeeId, tblTable);
+        boolean hienNutDuyet = "Danh sách yêu cầu nhập".equals(page)
+                || (!"Phiếu yêu cầu nhập kho".equals(page) && !"Yêu cầu nhập kho".equals(page)
+                        && (role == VaiTro.QUAN_LY || role == VaiTro.ADMIN));
+        boolean hienNutLapPNK = "Phiếu yêu cầu nhập kho".equals(page) || "Yêu cầu nhập kho".equals(page)
+                || (!"Danh sách yêu cầu nhập".equals(page)
+                        && (role == VaiTro.KHO || role == VaiTro.ADMIN));
+
+        JButton btnApprove = null;
+        JButton btnReject = null;
+        if (hienNutDuyet) {
+            btnApprove = GiaoDien.button("Duyệt yêu cầu", GiaoDien.TEAL, Color.WHITE);
+            btnReject = GiaoDien.button("Từ chối yêu cầu", GiaoDien.ORANGE, Color.WHITE);
+            btnApprove.setVisible(false);
+            btnReject.setVisible(false);
+            JButton approveRef = btnApprove;
+            JButton rejectRef = btnReject;
+            btnApprove.addActionListener(e -> xuLyPheDuyet(true, approveRef));
+            btnReject.addActionListener(e -> xuLyPheDuyet(false, rejectRef));
+            pnlButtons.add(btnApprove);
+            pnlButtons.add(btnReject);
+        }
+
+        JButton btnCreateReceipt = null;
+        if (hienNutLapPNK) {
+            btnCreateReceipt = GiaoDien.button("Lập phiếu nhập kho", GiaoDien.TEAL, Color.WHITE);
+            btnCreateReceipt.setVisible(false);
+            JButton createRef = btnCreateReceipt;
+            btnCreateReceipt.addActionListener(e -> lapPhieuNhapKho(createRef));
+            pnlButtons.add(btnCreateReceipt);
+        }
 
         if (!isManagerReview) {
             pnlButtons.add(btnEdit);
-
         }
 
+        JButton approveBtn = btnApprove;
+        JButton rejectBtn = btnReject;
+        JButton createReceiptBtn = btnCreateReceipt;
         tblTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
-                int selected = tblTable.getSelectedRow();
-                if (selected < 0) {
-                    btnEdit.setEnabled(false);
-                } else {
-                    int row = tblTable.convertRowIndexToModel(selected);
-                    int statusCol = Arrays.asList(displayFields).indexOf("trangThai");
-                    boolean isPending = statusCol >= 0
-                            && "Chờ duyệt".equals(String.valueOf(model.getValueAt(row, statusCol)));
-                    btnEdit.setEnabled(isPending && !isManagerReview
-                            && (role == VaiTro.KHO || role == VaiTro.ADMIN));
+                Map<String, Object> row = layBanGhiDangChon();
+                String trangThai = row == null ? "" : String.valueOf(row.get("trangThai"));
+                boolean laChoDuyet = "Chờ duyệt".equals(trangThai);
+                boolean laDaDuyet = "Đã duyệt".equals(trangThai);
+
+                btnEdit.setEnabled(laChoDuyet && !isManagerReview
+                        && (role == VaiTro.KHO || role == VaiTro.ADMIN));
+                if (approveBtn != null) {
+                    approveBtn.setVisible(laChoDuyet);
+                    approveBtn.setEnabled(laChoDuyet);
                 }
+                if (rejectBtn != null) {
+                    rejectBtn.setVisible(laChoDuyet);
+                    rejectBtn.setEnabled(laChoDuyet);
+                }
+                if (createReceiptBtn != null) {
+                    createReceiptBtn.setVisible(laDaDuyet);
+                    createReceiptBtn.setEnabled(laDaDuyet);
+                }
+                pnlButtons.revalidate();
+                pnlButtons.repaint();
             }
         });
 
@@ -410,6 +457,163 @@ public final class FormYeuCauNhapKho extends JPanel {
         }
     }
 
+    // ===== PHƯƠNG THỨC: xuLyPheDuyet(boolean, JButton) — Quản lý phê duyệt hoặc từ chối trực tiếp yêu cầu nhập kho. =====
+    private void xuLyPheDuyet(boolean approve, JButton btnAction) {
+        Map<String, Object> row = layBanGhiDangChon();
+        if (row == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Vui lòng chọn một bản ghi trong bảng trước khi thực hiện thao tác.",
+                    "Chưa chọn bản ghi", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String id = String.valueOf(row.get("maYCNK"));
+        String message = approve
+                ? "Phê duyệt yêu cầu nhập kho " + id
+                        + "? Yêu cầu sẽ chuyển sang trạng thái Đã duyệt để đặt hàng."
+                : "Từ chối yêu cầu nhập kho " + id + "?";
+        if (JOptionPane.showConfirmDialog(this, message, "Xác nhận",
+                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
+            return;
+
+        btnAction.setEnabled(false);
+        try {
+            if (role != VaiTro.QUAN_LY && role != VaiTro.ADMIN) {
+                JOptionPane.showMessageDialog(this,
+                        approve ? "Chỉ Quản lý hoặc Quản trị viên mới có quyền duyệt yêu cầu nhập kho."
+                                : "Chỉ Quản lý hoặc Quản trị viên mới có quyền từ chối yêu cầu nhập kho.",
+                        "Phân quyền", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            YeuCauNhapKhoDAO.approvePurchaseRequest(id, approve, role, employeeId);
+            JOptionPane.showMessageDialog(this,
+                    (approve ? "Đã duyệt yêu cầu nhập kho " : "Đã từ chối yêu cầu nhập kho ") + id + ".");
+            taiDanhSachTuCSDL();
+        } catch (SQLException | SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể thực hiện",
+                    JOptionPane.ERROR_MESSAGE);
+        } finally {
+            btnAction.setEnabled(true);
+        }
+    }
+
+    // ===== PHƯƠNG THỨC: lapPhieuNhapKho(JButton) — Mở trực tiếp TrinhSuaPhieuNhapKho từ yêu cầu nhập kho đã duyệt. =====
+    private void lapPhieuNhapKho(JButton btnAction) {
+        Map<String, Object> row = layBanGhiDangChon();
+        if (row == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Vui lòng chọn một bản ghi trong bảng trước khi thực hiện thao tác.",
+                    "Chưa chọn bản ghi", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String id = String.valueOf(row.get("maYCNK"));
+        if (JOptionPane.showConfirmDialog(this,
+                "Tiếp nhận hàng thực tế và lập phiếu nhập kho cho yêu cầu " + id + "?", "Xác nhận",
+                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
+            return;
+
+        btnAction.setEnabled(false);
+        try {
+            if (role == VaiTro.QUAN_LY) {
+                JOptionPane.showMessageDialog(this,
+                        "Quản lý chỉ có quyền duyệt hoặc từ chối yêu cầu, không được lập phiếu nhập kho thực tế.",
+                        "Phân quyền", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            if (role != VaiTro.KHO && role != VaiTro.ADMIN) {
+                JOptionPane.showMessageDialog(this,
+                        "Chỉ Nhân viên kho hoặc Quản trị viên mới có quyền lập phiếu nhập kho.",
+                        "Phân quyền", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            String state = String.valueOf(row.get("trangThai"));
+            if (!"Đã duyệt".equals(state)) {
+                JOptionPane.showMessageDialog(this,
+                        "Chỉ có thể lập phiếu nhập kho cho yêu cầu ở trạng thái 'Đã duyệt'.\nTrạng thái hiện tại: "
+                                + state,
+                        "Không thể lập phiếu", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            // Kiểm tra quan hệ 1-1: một yêu cầu chỉ có tối đa một phiếu nhập kho
+            try (Connection conn = KetNoiCSDL.getConnection();
+                    PreparedStatement ps = conn.prepareStatement(
+                            "SELECT maPNK, trangThai FROM dbo.PhieuNhapKho WHERE maYCNK=?")) {
+                ps.setString(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        String existingPnk = rs.getString("maPNK");
+                        String pnkState = rs.getString("trangThai");
+                        if ("Chờ xác nhận nhập kho".equals(pnkState)) {
+                            JOptionPane.showMessageDialog(this,
+                                    "Yêu cầu nhập kho này đã có phiếu nhập kho nháp (" + existingPnk + ").\n"
+                                            + "Hệ thống sẽ mở phiếu nháp hiện tại để bạn tiếp tục chỉnh sửa.",
+                                    "Mở phiếu nháp hiện có", JOptionPane.INFORMATION_MESSAGE);
+                            List<LinkedHashMap<String, Object>> pnkFresh = new PhieuNhapKhoDAO().getAll(conn,
+                                    Map.of("maPNK", existingPnk));
+                            if (!pnkFresh.isEmpty()) {
+                                TrinhSuaPhieuNhapKho.show(this, "PhieuNhapKho", pnkFresh.get(0), role,
+                                        employeeId);
+                                taiDanhSachTuCSDL();
+                                return;
+                            }
+                        } else {
+                            JOptionPane.showMessageDialog(this,
+                                    "Yêu cầu nhập kho " + id + " đã được xử lý bởi phiếu nhập kho "
+                                            + existingPnk + " (trạng thái: '" + pnkState
+                                            + "').\nKhông thể tạo thêm phiếu nhập kho mới.",
+                                    "Yêu cầu đã xử lý", JOptionPane.WARNING_MESSAGE);
+                            return;
+                        }
+                    }
+                }
+            }
+
+            if (employeeId == null || employeeId.isBlank()) {
+                JOptionPane.showMessageDialog(this,
+                        "Không tìm thấy thông tin nhân viên trong phiên làm việc. Vui lòng đăng nhập lại.",
+                        "Lỗi danh tính", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            Map<String, Object> header = new LinkedHashMap<>();
+            header.put("maYCNK", id);
+            header.put("maNCC", row.get("maNCC"));
+            header.put("maNhanVien", employeeId);
+            header.put("ngayNhap", new Timestamp(System.currentTimeMillis() / 1000 * 1000));
+            header.put("trangThai", "Chờ xác nhận nhập kho");
+
+            List<LinkedHashMap<String, Object>> reqLines;
+            try (Connection conn = KetNoiCSDL.getConnection()) {
+                reqLines = new ChiTietYeuCauNhapKhoDAO().getAll(conn, Map.of("maYCNK", id));
+            }
+            if (reqLines.isEmpty()) {
+                JOptionPane.showMessageDialog(this,
+                        "Yêu cầu nhập kho này không có hạng mục chi tiết phụ tùng.", "Lỗi",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            List<Map<String, Object>> initialDetails = new ArrayList<>();
+            for (Map<String, Object> line : reqLines) {
+                Map<String, Object> detail = new LinkedHashMap<>();
+                detail.put("maPhuTung", line.get("maPhuTung"));
+                int qty = ((Number) line.get("soLuongYeuCau")).intValue();
+                detail.put("soLuongYeuCau", qty);
+                detail.put("soLuongThucNhan", null);
+                detail.put("soLuongNhap", null);
+                detail.put("donGiaNhap", line.get("donGiaDuKien"));
+                initialDetails.add(detail);
+            }
+            TrinhSuaPhieuNhapKho.show(this, "PhieuNhapKho", header, initialDetails, role, employeeId);
+            taiDanhSachTuCSDL();
+        } catch (SQLException | SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể thực hiện",
+                    JOptionPane.ERROR_MESSAGE);
+        } finally {
+            btnAction.setEnabled(true);
+        }
+    }
+
     // ===== PHƯƠNG THỨC: filterOptionsFor(String, String) — Trả về danh sách trạng thái lọc cố định cho bảng. =====
     public static List<String> filterOptionsFor(String table, String field) {
         if ("PhieuNhapKho".equals(table) && "trangThai".equals(field)) {
@@ -509,6 +713,7 @@ public final class FormYeuCauNhapKho extends JPanel {
 
         private static final Color NAV = new Color(0x13272E);
         private static final Color TEAL = new Color(0x487674);
+        private static final Color ORANGE = new Color(0xCB6330);
         private static final Color CREAM = new Color(0xE8C69B);
         private static final Color BG = new Color(0xF4F7F6);
         private static final Color WHITE = Color.WHITE;

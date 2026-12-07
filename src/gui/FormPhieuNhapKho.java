@@ -20,8 +20,8 @@ import javax.swing.*;
  * - Nghiệp vụ:
  *   + Không cho phép thêm mới trực tiếp (bắt buộc lập từ Yêu cầu nhập kho 'Đã duyệt').
  *   + Chỉnh sửa số lượng thực nhận, số lượng nhập chấp nhận, đơn giá nhập của phiếu ở trạng thái 'Chờ xác nhận nhập kho'.
- *   + Gắn nút 'Xác nhận nhập kho' (qua ThaoTacNghiepVu -> PhieuNhapKhoDAO.confirmActualStockIn) để cộng tồn kho và hoàn ứng phụ tùng thiếu.
- * - Luồng chính: taiDanhSachTuCSDL() -> moFormThemHoacSua(true) / moChiTietPhieu() -> TrinhSuaPhieuNhapKho.
+ *   + Nút 'Xác nhận nhập kho' gọi trực tiếp PhieuNhapKhoDAO.confirmActualStockIn() để cộng tồn kho và hoàn ứng phụ tùng thiếu.
+ * - Luồng chính: taiDanhSachTuCSDL() -> moFormThemHoacSua(true) / moChiTietPhieu() / xacNhanNhapKho().
  */
 public final class FormPhieuNhapKho extends JPanel {
     private static final String[] CAC_COT = new String[] { "maPNK", "maNCC", "maNhanVien", "ngayNhap",
@@ -158,7 +158,7 @@ public final class FormPhieuNhapKho extends JPanel {
 
         btnEdit.setEnabled(false);
 
-        // 3. Đăng ký sự kiện cho các nút chức năng, gắn nút nghiệp vụ từ ThaoTacNghiepVu và sự kiện chọn dòng
+        // 3. Đăng ký sự kiện cho các nút chức năng (làm mới, xem chi tiết, xác nhận nhập kho, chỉnh sửa)
         btnRefresh.addActionListener(e -> taiDanhSachTuCSDL());
         btnEdit.addActionListener(e -> moFormThemHoacSua(true));
 
@@ -168,23 +168,29 @@ public final class FormPhieuNhapKho extends JPanel {
         btnDetails.addActionListener(e -> moChiTietPhieu());
         pnlButtons.add(btnDetails);
 
-        ThaoTacNghiepVu.install(pnlButtons, tableName, page, () -> layBanGhiDangChon(),
-                () -> taiDanhSachTuCSDL(), pnlButtons, role, employeeId, tblTable);
+        JButton btnConfirmStockIn = null;
+        if (role == VaiTro.KHO || role == VaiTro.ADMIN) {
+            btnConfirmStockIn = GiaoDien.button("Xác nhận nhập kho", GiaoDien.TEAL, Color.WHITE);
+            btnConfirmStockIn.setVisible(false);
+            JButton confirmRef = btnConfirmStockIn;
+            btnConfirmStockIn.addActionListener(e -> xacNhanNhapKho(confirmRef));
+            pnlButtons.add(btnConfirmStockIn);
+        }
 
         pnlButtons.add(btnEdit);
 
+        JButton confirmBtn = btnConfirmStockIn;
         tblTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
-                int selected = tblTable.getSelectedRow();
-                if (selected < 0) {
-                    btnEdit.setEnabled(false);
-                } else {
-                    int row = tblTable.convertRowIndexToModel(selected);
-                    int statusCol = Arrays.asList(displayFields).indexOf("trangThai");
-                    String st = statusCol >= 0 ? String.valueOf(model.getValueAt(row, statusCol)) : "";
-                    boolean isPending = "Chờ xác nhận nhập kho".equals(st);
-                    btnEdit.setEnabled(isPending && (role == VaiTro.KHO || role == VaiTro.ADMIN));
+                Map<String, Object> row = layBanGhiDangChon();
+                boolean laPhieuNhap = row != null && "Chờ xác nhận nhập kho".equals(row.get("trangThai"));
+                btnEdit.setEnabled(laPhieuNhap && (role == VaiTro.KHO || role == VaiTro.ADMIN));
+                if (confirmBtn != null) {
+                    confirmBtn.setVisible(laPhieuNhap);
+                    confirmBtn.setEnabled(laPhieuNhap);
                 }
+                pnlButtons.revalidate();
+                pnlButtons.repaint();
             }
         });
 
@@ -390,10 +396,66 @@ public final class FormPhieuNhapKho extends JPanel {
         // 4. Lấy bản ghi đang chọn trên bảng và mở cửa sổ TrinhSuaPhieuNhapKho ở chế độ chỉ xem
         Map<String, Object> record = layBanGhiDaChonHoacThongBao("xem chi tiết");
         if (record != null) {
-            {
-                TrinhSuaPhieuNhapKho.view(this, tableName, record);
-            }
+            TrinhSuaPhieuNhapKho.view(this, tableName, record);
             taiDanhSachTuCSDL();
+        }
+    }
+
+    // ===== PHƯƠNG THỨC: xacNhanNhapKho(JButton) — Gọi trực tiếp PhieuNhapKhoDAO.confirmActualStockIn() để nhập kho thực tế. =====
+    private void xacNhanNhapKho(JButton btnAction) {
+        Map<String, Object> row = layBanGhiDangChon();
+        if (row == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Vui lòng chọn một bản ghi trong bảng trước khi thực hiện thao tác.",
+                    "Chưa chọn bản ghi", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String id = String.valueOf(row.get("maPNK"));
+        if (JOptionPane.showConfirmDialog(this,
+                "Xác nhận hàng thực tế đã nhập kho cho " + id
+                        + "? Tồn kho sẽ được tăng theo số lượng chấp nhận.",
+                "Xác nhận", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
+            return;
+
+        btnAction.setEnabled(false);
+        try {
+            if (role != VaiTro.KHO && role != VaiTro.ADMIN) {
+                JOptionPane.showMessageDialog(this,
+                        "Chỉ Nhân viên kho hoặc Quản trị viên mới có quyền xác nhận nhập kho thực tế.",
+                        "Phân quyền", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            String pnkState = String.valueOf(row.get("trangThai"));
+            if (!"Chờ xác nhận nhập kho".equals(pnkState)) {
+                JOptionPane.showMessageDialog(this,
+                        "Chỉ có thể xác nhận nhập kho cho phiếu ở trạng thái 'Chờ xác nhận nhập kho'.\nTrạng thái hiện tại: '"
+                                + pnkState + "'.",
+                        "Phiếu đã xử lý", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            Object ycnId = row.get("maYCNK");
+            if (ycnId == null || String.valueOf(ycnId).isBlank()) {
+                JOptionPane.showMessageDialog(this,
+                        "Phiếu nhập kho này là phiếu lịch sử (không gắn Yêu cầu nhập kho).\n"
+                                + "Không thuộc quy trình xác nhận nhập kho thực tế UC009.",
+                        "Bản ghi lịch sử", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            if (employeeId == null || employeeId.isBlank()) {
+                JOptionPane.showMessageDialog(this,
+                        "Không tìm thấy thông tin nhân viên xác nhận trong phiên làm việc. Vui lòng đăng nhập lại.",
+                        "Lỗi danh tính", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            PhieuNhapKhoDAO.confirmActualStockIn(id, role, employeeId);
+            JOptionPane.showMessageDialog(this, "Đã xác nhận nhập kho thực tế thành công cho " + id
+                    + ".\nTồn kho phụ tùng đã được cập nhật.");
+            taiDanhSachTuCSDL();
+        } catch (SQLException | SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể thực hiện",
+                    JOptionPane.ERROR_MESSAGE);
+        } finally {
+            btnAction.setEnabled(true);
         }
     }
 
