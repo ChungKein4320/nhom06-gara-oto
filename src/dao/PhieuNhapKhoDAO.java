@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import static dao.QuyTrinhDAO.*;
 
 import connectDB.KetNoiCSDL;
+import gui.VaiTro;
 import java.sql.*;
 import java.util.*;
 
@@ -222,7 +223,7 @@ public class PhieuNhapKhoDAO implements DuLieuDAO {
         equal(header, request, "maNCC");
 
         // BƯỚC 5: Đọc danh sách các dòng ChiTietYeuCauNhapKho gốc để làm chuẩn đối chiếu mặt hàng và số lượng.
-        List<LinkedHashMap<String, Object>> reqDetails = new dao.ChiTietYeuCauNhapKhoDAO().getAll(conn,
+        List<LinkedHashMap<String, Object>> reqDetails = new ChiTietYeuCauNhapKhoDAO().getAll(conn,
                 Map.of("maYCNK", ycnId));
         require(!reqDetails.isEmpty(), "Yêu cầu nhập kho không có chi tiết hạng mục.");
 
@@ -304,10 +305,10 @@ public class PhieuNhapKhoDAO implements DuLieuDAO {
      * NGHIỆP VỤ 3 (Chuẩn bị lập phiếu nhập kho từ yêu cầu đã duyệt):
      * Kiểm tra phân quyền (KHO/ADMIN), trạng thái "Đã duyệt" của YCNK, đảm bảo YCNK chưa có PNK nào và trả về Map đầu phiếu YeuCauNhapKho (trên GUI nút "Lập phiếu nhập kho" tại ThaoTacNghiepVu trực tiếp đọc YCNK + ChiTietYeuCauNhapKho).
      */
-    public static Map<String, Object> prepareReceiptFromRequest(String ycnId, gui.VaiTro role,
+    public static Map<String, Object> prepareReceiptFromRequest(String ycnId, VaiTro role,
             String employeeId) throws SQLException {
         // BƯỚC 1: Kiểm tra quyền thực hiện — chỉ Nhân viên kho hoặc Quản trị viên mới được lập phiếu nhập.
-        if (role == null || (role != gui.VaiTro.ADMIN && role != gui.VaiTro.KHO)) {
+        if (role == null || (role != VaiTro.ADMIN && role != VaiTro.KHO)) {
             throw new SecurityException(
                     "Chỉ Nhân viên kho hoặc Quản trị viên mới có quyền lập phiếu nhận hàng thực tế.");
         }
@@ -333,10 +334,10 @@ public class PhieuNhapKhoDAO implements DuLieuDAO {
      * - Tự động gọi TonKhoDAO.fulfillShortages() để bù hàng cho các dòng ChiTietPhieuBaoGia / ChiTietPhieuSuaChua đang "Thiếu phụ tùng".
      * - Chuyển trạng thái PhieuNhapKho -> "Đã nhập kho" và YeuCauNhapKho -> "Đã xử lý".
      */
-    public static void confirmActualStockIn(String id, gui.VaiTro role, String employeeId)
+    public static void confirmActualStockIn(String id, VaiTro role, String employeeId)
             throws SQLException {
         // BƯỚC 1: Kiểm tra phân quyền — chỉ Nhân viên kho hoặc Quản trị viên mới có quyền xác nhận nhập kho.
-        if (role == null || (role != gui.VaiTro.ADMIN && role != gui.VaiTro.KHO)) {
+        if (role == null || (role != VaiTro.ADMIN && role != VaiTro.KHO)) {
             throw new SecurityException(
                     "Chỉ Nhân viên kho hoặc Quản trị viên mới có quyền xác nhận nhập kho thực tế.");
         }
@@ -359,7 +360,7 @@ public class PhieuNhapKhoDAO implements DuLieuDAO {
                     "Phiếu nhập kho không gắn với Yêu cầu nhập kho hợp lệ (phiếu lịch sử). Không thể xác nhận nhập kho.");
 
             // BƯỚC 2.3: Đọc toàn bộ chi tiết phiếu nhập kho và kiểm tra tính toàn vẹn với YCNK đã duyệt.
-            List<LinkedHashMap<String, Object>> details = new dao.ChiTietPhieuNhapKhoDAO().getAll(conn,
+            List<LinkedHashMap<String, Object>> details = new ChiTietPhieuNhapKhoDAO().getAll(conn,
                     Map.of("maPNK", id));
             require(!details.isEmpty(), "Phiếu nhập chưa có chi tiết.");
 
@@ -378,7 +379,7 @@ public class PhieuNhapKhoDAO implements DuLieuDAO {
                                 "UPDATE dbo.TonKho SET soLuongHienTai=soLuongHienTai+? WHERE maPhuTung=?",
                                 accepted, part);
                     } else {
-                        new dao.TonKhoDAO().insert(conn,
+                        new TonKhoDAO().insert(conn,
                                 Map.of("maPhuTung", part, "soLuongHienTai", accepted, "soLuongToiThieu", 0));
                     }
                     TonKhoDAO.fulfillShortages(conn, String.valueOf(part));

@@ -1,5 +1,6 @@
 package gui;
 
+import dao.TonKhoDAO;
 import java.time.format.DateTimeFormatter;
 import java.text.*;
 import javax.swing.table.*;
@@ -19,25 +20,16 @@ import javax.swing.*;
  * - Luồng chính: taiDanhSachTuCSDL() -> chọn dòng phụ tùng -> moHopThoaiCapNhatTonToiThieu() -> HopThoaiCapNhatTonToiThieu.show().
  */
 public final class FormTonKho extends JPanel {
-    @java.io.Serial
     private static final long serialVersionUID = 1L;
 
     private final VaiTro role;
-    private transient dao.TonKhoDAO dao;
+    private TonKhoDAO dao;
     private final JTable tblTable;
     private final DefaultTableModel model;
     private final JTextField txtSearch;
     private final JLabel lblCount;
     private final String[] displayFields;
     private final BoLocTrangThai statusFilters;
-
-    // ===== PHƯƠNG THỨC: readObject(java.io.ObjectInputStream) — Khôi phục DAO sau khi giải tuần tự hóa. =====
-    @java.io.Serial
-    private void readObject(java.io.ObjectInputStream input)
-            throws java.io.IOException, ClassNotFoundException {
-        input.defaultReadObject();
-        dao = new dao.TonKhoDAO();
-    }
 
     // ===== KHỞI TẠO ĐỐI TƯỢNG: FormTonKho(String) — Khởi tạo màn hình tồn kho theo tên trang. =====
     public FormTonKho(String page) {
@@ -57,7 +49,7 @@ public final class FormTonKho extends JPanel {
         setBackground(GiaoDien.BG);
         setBorder(new EmptyBorder(26, 26, 26, 26));
 
-        dao = new dao.TonKhoDAO();
+        dao = new TonKhoDAO();
 
         displayFields = new String[] { "maTonKho", "maPhuTung", "tenPhuTung", "soLuongHienTai",
                 "soLuongToiThieu" };
@@ -106,9 +98,7 @@ public final class FormTonKho extends JPanel {
 
         tblTable = GiaoDien.table(model);
         tblTable.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
-        {
-            tblTable.setAutoCreateRowSorter(true);
-        }
+        tblTable.setAutoCreateRowSorter(true);
 
         statusFilters = new BoLocTrangThai(tblTable);
         statusFilters.onChange(() -> {
@@ -223,15 +213,11 @@ public final class FormTonKho extends JPanel {
 
             // 8. Đổ từng bản ghi vào model của JTable
             for (Map<String, Object> row : rows) {
-
                 Object[] values = new Object[displayFields.length];
                 for (int i = 0; i < displayFields.length; i++) {
                     String field = displayFields[i];
-                    {
-                        values[i] = row.get(field);
-                    }
+                    values[i] = row.get(field);
                 }
-
                 model.addRow(values);
             }
 
@@ -268,8 +254,8 @@ public final class FormTonKho extends JPanel {
         for (int col = 0; col < displayFields.length; col++) {
             record.put(displayFields[col], model.getValueAt(row, col));
         }
-        // Mở hộp thoại HopThoaiCapNhatTonToiThieu và truyền callback taiDanhSachTuCSDL sau khi lưu
-        HopThoaiCapNhatTonToiThieu.show(this, record, role, this::taiDanhSachTuCSDL);
+        // Mở hộp thoại HopThoaiCapNhatTonToiThieu và truyền callback tải lại danh sách sau khi lưu
+        HopThoaiCapNhatTonToiThieu.show(this, record, role, () -> taiDanhSachTuCSDL());
     }
 
     // ===== PHƯƠNG THỨC: getStatusFilterCombo() — Lấy combobox lọc trạng thái (nếu có). =====

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import static dao.QuyTrinhDAO.*;
 
 import connectDB.KetNoiCSDL;
+import gui.VaiTro;
 import java.sql.*;
 import java.util.*;
 
@@ -190,18 +191,19 @@ public class TonKhoDAO implements DuLieuDAO {
      * Kết nối LEFT JOIN với bảng dbo.PhuTung để lấy thêm cột tenPhuTung.
      */
     @Override
-    public java.util.List<java.util.LinkedHashMap<String, Object>> getAll() throws java.sql.SQLException {
-        var rows = new java.util.ArrayList<java.util.LinkedHashMap<String, Object>>();
+    public List<LinkedHashMap<String, Object>> getAll() throws SQLException {
+        List<LinkedHashMap<String, Object>> rows = new ArrayList<>();
         // BƯỚC 1: Truy vấn bảng TonKho kết hợp bảng PhuTung để lấy tên phụ tùng hiển thị.
-        String sql = "SELECT t.*,p.tenPhuTung FROM dbo.TonKho t LEFT JOIN dbo.PhuTung p ON p.maPhuTung=t.maPhuTung ORDER BY t.maTonKho";
-        try (var conn = connectDB.KetNoiCSDL.getConnection();
-                var ps = conn.prepareStatement(sql);
-                var rs = ps.executeQuery()) {
+        String sql = "SELECT t.*, p.tenPhuTung FROM dbo.TonKho t "
+                + "LEFT JOIN dbo.PhuTung p ON p.maPhuTung = t.maPhuTung ORDER BY t.maTonKho";
+        try (Connection conn = KetNoiCSDL.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql);
+                ResultSet rs = ps.executeQuery()) {
             // BƯỚC 2: Đọc từng dòng kết quả, bỏ qua các bản ghi đã bị ẩn mềm và đưa vào danh sách Map.
             while (rs.next()) {
                 if (HiddenRecords.isHidden("TonKho", rs.getString("maTonKho")))
                     continue;
-                var row = new java.util.LinkedHashMap<String, Object>();
+                LinkedHashMap<String, Object> row = new LinkedHashMap<>();
                 for (String field : CAC_COT)
                     row.put(field, rs.getObject(field));
                 row.put("tenPhuTung", rs.getString("tenPhuTung"));
@@ -225,10 +227,10 @@ public class TonKhoDAO implements DuLieuDAO {
      * @throws SecurityException nếu vai trò không được phép
      * @throws IllegalArgumentException nếu tham số không hợp lệ
      */
-    public void updateMinimumThreshold(String maTonKho, int soLuongToiThieu, gui.VaiTro role)
-            throws java.sql.SQLException {
+    public void updateMinimumThreshold(String maTonKho, int soLuongToiThieu, VaiTro role)
+            throws SQLException {
         // BƯỚC 1: Kiểm tra phân quyền — chỉ Nhân viên kho hoặc Quản trị viên mới được phép sửa định mức.
-        if (role == null || (role != gui.VaiTro.ADMIN && role != gui.VaiTro.KHO)) {
+        if (role == null || (role != VaiTro.ADMIN && role != VaiTro.KHO)) {
             throw new SecurityException(
                     "Chỉ Nhân viên kho hoặc Quản trị viên mới có quyền cập nhật mức tồn kho tối thiểu.");
         }
@@ -242,13 +244,13 @@ public class TonKhoDAO implements DuLieuDAO {
 
         // BƯỚC 3: Thực thi câu lệnh UPDATE chỉ cập nhật duy nhất cột soLuongToiThieu trên bảng dbo.TonKho.
         String sql = "UPDATE dbo.TonKho SET soLuongToiThieu = ? WHERE maTonKho = ?";
-        try (var conn = connectDB.KetNoiCSDL.getConnection(); var ps = conn.prepareStatement(sql)) {
+        try (Connection conn = KetNoiCSDL.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, soLuongToiThieu);
             ps.setString(2, maTonKho);
             int updated = ps.executeUpdate();
             // BƯỚC 4: Xác nhận bản ghi tồn tại trong CSDL (nếu không có dòng nào được cập nhật thì báo lỗi).
             if (updated == 0) {
-                throw new java.sql.SQLException(
+                throw new SQLException(
                         "Không tìm thấy bản ghi tồn kho " + maTonKho + " để cập nhật.");
             }
         }

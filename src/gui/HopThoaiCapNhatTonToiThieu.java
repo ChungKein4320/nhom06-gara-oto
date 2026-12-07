@@ -145,12 +145,12 @@ final class HopThoaiCapNhatTonToiThieu extends JDialog {
 
         root.add(pnlCard, BorderLayout.CENTER);
 
-        // 3. Thanh nút chức năng và đăng ký sự kiện (Hủy / Lưu thay đổi)
+        // 3. Thanh nút chức năng và đăng ký sự kiện (Hủy / Lưu)
         JPanel pnlActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         pnlActions.setOpaque(false);
 
         JButton btnCancel = GiaoDien.button("Hủy", GiaoDien.CREAM, GiaoDien.NAV);
-        JButton btnSave = GiaoDien.button("Lưu thay đổi", GiaoDien.TEAL, Color.WHITE);
+        JButton btnSave = GiaoDien.button("Lưu", GiaoDien.TEAL, Color.WHITE);
         btnCancel.setPreferredSize(new Dimension(110, 38));
         btnSave.setPreferredSize(new Dimension(130, 38));
 

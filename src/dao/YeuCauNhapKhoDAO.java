@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import static dao.QuyTrinhDAO.*;
 
 import connectDB.KetNoiCSDL;
+import gui.VaiTro;
 import java.sql.*;
 import java.util.*;
 
@@ -202,10 +203,10 @@ public class YeuCauNhapKhoDAO implements DuLieuDAO {
      * - Chỉ xử lý khi phiếu đang ở trạng thái "Chờ duyệt" và có ít nhất 1 dòng chi tiết.
      * - Tuyệt đối KHÔNG làm tăng/giảm tồn kho tại bước duyệt yêu cầu.
      */
-    public static void approvePurchaseRequest(String id, boolean approve, gui.VaiTro role, String employeeId)
+    public static void approvePurchaseRequest(String id, boolean approve, VaiTro role, String employeeId)
             throws SQLException {
         // BƯỚC 1: Kiểm tra phân quyền — chỉ Quản lý hoặc Quản trị viên mới được duyệt/từ chối.
-        if (role == null || (role != gui.VaiTro.ADMIN && role != gui.VaiTro.QUAN_LY)) {
+        if (role == null || (role != VaiTro.ADMIN && role != VaiTro.QUAN_LY)) {
             throw new SecurityException(
                     "Chỉ Quản lý hoặc Quản trị viên mới có quyền duyệt/từ chối yêu cầu nhập kho.");
         }
@@ -221,7 +222,7 @@ public class YeuCauNhapKhoDAO implements DuLieuDAO {
             require("Chờ duyệt".equals(row.get("trangThai")), "Yêu cầu nhập kho đã xử lý (trạng thái: "
                     + row.get("trangThai") + "); không thể duyệt lại.");
             // BƯỚC 2.3: Kiểm tra phiếu yêu cầu phải có ít nhất một hạng mục chi tiết phụ tùng.
-            List<LinkedHashMap<String, Object>> details = new dao.ChiTietYeuCauNhapKhoDAO().getAll(conn,
+            List<LinkedHashMap<String, Object>> details = new ChiTietYeuCauNhapKhoDAO().getAll(conn,
                     Map.of("maYCNK", id));
             require(!details.isEmpty(), "Yêu cầu nhập kho chưa có chi tiết hạng mục.");
             // BƯỚC 2.4: Cập nhật trạng thái mới ("Đã duyệt" hoặc "Từ chối"), người duyệt và thời điểm duyệt.
