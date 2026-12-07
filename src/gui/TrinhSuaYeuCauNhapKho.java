@@ -349,6 +349,11 @@ final class TrinhSuaYeuCauNhapKho {
             }
         });
         btnEdit.addActionListener(e -> {
+            if (details.isEmpty()) {
+                if (!java.awt.GraphicsEnvironment.isHeadless())
+                    JOptionPane.showMessageDialog(winDialog, "Chưa có hạng mục nào để sửa.");
+                return;
+            }
             int selected = tblDetails.getSelectedRow();
             if (selected < 0) {
                 if (!java.awt.GraphicsEnvironment.isHeadless())
@@ -363,11 +368,29 @@ final class TrinhSuaYeuCauNhapKho {
             }
         });
         btnRemove.addActionListener(e -> {
-            int selected = tblDetails.getSelectedRow();
-            if (selected >= 0) {
-                details.remove(tblDetails.convertRowIndexToModel(selected));
-                refresh.run();
+            if (details.isEmpty()) {
+                if (!java.awt.GraphicsEnvironment.isHeadless())
+                    JOptionPane.showMessageDialog(winDialog, "Chưa có hạng mục nào để bỏ.");
+                return;
             }
+            int selected = tblDetails.getSelectedRow();
+            if (selected < 0) {
+                if (!java.awt.GraphicsEnvironment.isHeadless())
+                    JOptionPane.showMessageDialog(winDialog, "Vui lòng chọn hạng mục cần bỏ.");
+                return;
+            }
+            int index = tblDetails.convertRowIndexToModel(selected);
+            Object maPhuTung = details.get(index).get("maPhuTung");
+            if (!java.awt.GraphicsEnvironment.isHeadless()
+                    && !Boolean.getBoolean("test.suppressDialogs")) {
+                int confirm = JOptionPane.showConfirmDialog(winDialog,
+                        "Bạn có chắc muốn bỏ hạng mục " + maPhuTung + " khỏi phiếu?",
+                        "Xác nhận bỏ hạng mục", JOptionPane.YES_NO_OPTION);
+                if (confirm != JOptionPane.YES_OPTION)
+                    return;
+            }
+            details.remove(index);
+            refresh.run();
         });
 
         btnSave.addActionListener(e -> {
