@@ -78,13 +78,13 @@ final class TrinhSuaPhieuNhapKho {
         }
         try (Connection conn = KetNoiCSDL.getConnection()) {
             if (id != null) {
-                var fresh = new dao.PhieuNhapKhoDAO().getAll(conn, Map.of(pk, id));
+                List<LinkedHashMap<String, Object>> fresh = new PhieuNhapKhoDAO().getAll(conn, Map.of(pk, id));
                 if (fresh.isEmpty())
                     throw new SQLException("Phiếu không còn tồn tại. Vui lòng tải lại danh sách.");
                 header = fresh.get(0);
                 if (!viewOnly)
                     lockedReason = QuyTrinhDAO.documentEditProblem(conn, table, id);
-                details.addAll(new dao.ChiTietPhieuNhapKhoDAO().getAll(conn, Map.of(pk, id)));
+                details.addAll(new ChiTietPhieuNhapKhoDAO().getAll(conn, Map.of(pk, id)));
             }
         } catch (SQLException ex) {
             hienThiLoiLuuPhieu(parent, ex);
@@ -113,7 +113,6 @@ final class TrinhSuaPhieuNhapKho {
 
         DefaultTableModel model = new DefaultTableModel(new String[] { "Mã phụ tùng", "Số lượng yêu cầu",
                 "Số lượng thực nhận", "Số lượng nhập", "Đơn giá nhập" }, 0) {
-            @java.io.Serial
             private static final long serialVersionUID = 1L;
 
             // ===== PHƯƠNG THỨC: isCellEditable(int, int) — Chỉ cho phép sửa trực tiếp 3 cột thực nhận, số lượng nhập và đơn giá nhập. =====
@@ -145,7 +144,6 @@ final class TrinhSuaPhieuNhapKho {
         tfEditor.setHorizontalAlignment(SwingConstants.RIGHT);
 
         JTable tblDetails = new JTable(model) {
-            @java.io.Serial
             private static final long serialVersionUID = 1L;
             private final TableCellRenderer cells = new DinhDangBang();
 

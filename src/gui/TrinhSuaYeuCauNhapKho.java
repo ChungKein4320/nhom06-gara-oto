@@ -81,11 +81,11 @@ final class TrinhSuaYeuCauNhapKho {
         List<Map<String, Object>> details = new ArrayList<>();
         Map<String, Object> freshHeader = header;
         try (Connection conn = KetNoiCSDL.getConnection()) {
-            var fresh = new dao.YeuCauNhapKhoDAO().getAll(conn, Map.of(pk, id));
+            List<LinkedHashMap<String, Object>> fresh = new YeuCauNhapKhoDAO().getAll(conn, Map.of(pk, id));
             if (fresh.isEmpty())
                 throw new SQLException("Phiếu không còn tồn tại. Vui lòng tải lại danh sách.");
             freshHeader = fresh.get(0);
-            details.addAll(new dao.ChiTietYeuCauNhapKhoDAO().getAll(conn, Map.of(pk, id)));
+            details.addAll(new ChiTietYeuCauNhapKhoDAO().getAll(conn, Map.of(pk, id)));
         } catch (SQLException ex) {
             hienThiLoiLuuPhieu(parent, ex);
             return;
@@ -101,7 +101,6 @@ final class TrinhSuaYeuCauNhapKho {
         String[] columns = new String[] { "maPhuTung", "soLuongYeuCau", "donGiaDuKien" };
         DefaultTableModel model = new DefaultTableModel(
                 new String[] { "Mã phụ tùng", "Số lượng yêu cầu", "Đơn giá dự kiến" }, 0) {
-            @java.io.Serial
             private static final long serialVersionUID = 1L;
 
             // ===== PHƯƠNG THỨC: isCellEditable(int, int) — Khóa chỉnh sửa bảng chi tiết khi đang xét duyệt. =====
@@ -157,7 +156,7 @@ final class TrinhSuaYeuCauNhapKho {
                         "Xác nhận duyệt", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
                     return;
                 try {
-                    dao.YeuCauNhapKhoDAO.approvePurchaseRequest(id, true, role, employeeId);
+                    YeuCauNhapKhoDAO.approvePurchaseRequest(id, true, role, employeeId);
                     JOptionPane.showMessageDialog(winDialog, "Đã duyệt yêu cầu nhập kho " + id + ".");
                     winDialog.dispose();
                 } catch (SQLException | SecurityException ex) {
@@ -172,7 +171,7 @@ final class TrinhSuaYeuCauNhapKho {
                         "Xác nhận từ chối", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
                     return;
                 try {
-                    dao.YeuCauNhapKhoDAO.approvePurchaseRequest(id, false, role, employeeId);
+                    YeuCauNhapKhoDAO.approvePurchaseRequest(id, false, role, employeeId);
                     JOptionPane.showMessageDialog(winDialog, "Đã từ chối yêu cầu nhập kho " + id + ".");
                     winDialog.dispose();
                 } catch (SQLException | SecurityException ex) {
@@ -218,13 +217,13 @@ final class TrinhSuaYeuCauNhapKho {
         }
         try (Connection conn = KetNoiCSDL.getConnection()) {
             if (id != null) {
-                var fresh = new dao.YeuCauNhapKhoDAO().getAll(conn, Map.of(pk, id));
+                List<LinkedHashMap<String, Object>> fresh = new YeuCauNhapKhoDAO().getAll(conn, Map.of(pk, id));
                 if (fresh.isEmpty())
                     throw new SQLException("Phiếu không còn tồn tại. Vui lòng tải lại danh sách.");
                 header = fresh.get(0);
                 if (!viewOnly)
                     lockedReason = QuyTrinhDAO.documentEditProblem(conn, table, id);
-                details.addAll(new dao.ChiTietYeuCauNhapKhoDAO().getAll(conn, Map.of(pk, id)));
+                details.addAll(new ChiTietYeuCauNhapKhoDAO().getAll(conn, Map.of(pk, id)));
             }
         } catch (SQLException ex) {
             hienThiLoiLuuPhieu(parent, ex);
@@ -248,7 +247,6 @@ final class TrinhSuaYeuCauNhapKho {
 
         DefaultTableModel model = new DefaultTableModel(
                 new String[] { "Mã phụ tùng", "Số lượng yêu cầu", "Đơn giá dự kiến" }, 0) {
-            @java.io.Serial
             private static final long serialVersionUID = 1L;
 
             // ===== PHƯƠNG THỨC: isCellEditable(int, int) — Khóa sửa trực tiếp trên bảng (YCNK sửa qua hộp thoại BieuMauChiTietYeuCauNhapKho). =====
@@ -259,7 +257,6 @@ final class TrinhSuaYeuCauNhapKho {
         };
 
         JTable tblDetails = new JTable(model) {
-            @java.io.Serial
             private static final long serialVersionUID = 1L;
             private final TableCellRenderer cells = new DinhDangBang();
 

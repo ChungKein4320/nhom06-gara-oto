@@ -1,6 +1,9 @@
 package gui;
 
+import dao.ChiTietYeuCauNhapKhoDAO;
 import dao.ChonDAO;
+import dao.PhieuNhapKhoDAO;
+import dao.YeuCauNhapKhoDAO;
 
 import connectDB.KetNoiCSDL;
 import java.awt.*;
@@ -216,33 +219,33 @@ final class ThaoTacNghiepVu {
                 case "Bắt đầu sửa chữa" -> dao.PhieuSuaChuaDAO.startRepair(id);
                 case "Nghiệm thu đạt" -> dao.PhieuSuaChuaDAO.acceptRepair(id);
                 case "Duyệt yêu cầu" -> {
-                    if (role != gui.VaiTro.QUAN_LY && role != gui.VaiTro.ADMIN) {
+                    if (role != VaiTro.QUAN_LY && role != VaiTro.ADMIN) {
                         JOptionPane.showMessageDialog(parent,
                                 "Chỉ Quản lý hoặc Quản trị viên mới có quyền duyệt yêu cầu nhập kho.",
                                 "Phân quyền", JOptionPane.WARNING_MESSAGE);
                         return;
                     }
-                    dao.YeuCauNhapKhoDAO.approvePurchaseRequest(id, true, role, employeeId);
+                    YeuCauNhapKhoDAO.approvePurchaseRequest(id, true, role, employeeId);
                     JOptionPane.showMessageDialog(parent, "Đã duyệt yêu cầu nhập kho " + id + ".");
                 }
                 case "Từ chối yêu cầu" -> {
-                    if (role != gui.VaiTro.QUAN_LY && role != gui.VaiTro.ADMIN) {
+                    if (role != VaiTro.QUAN_LY && role != VaiTro.ADMIN) {
                         JOptionPane.showMessageDialog(parent,
                                 "Chỉ Quản lý hoặc Quản trị viên mới có quyền từ chối yêu cầu nhập kho.",
                                 "Phân quyền", JOptionPane.WARNING_MESSAGE);
                         return;
                     }
-                    dao.YeuCauNhapKhoDAO.approvePurchaseRequest(id, false, role, employeeId);
+                    YeuCauNhapKhoDAO.approvePurchaseRequest(id, false, role, employeeId);
                     JOptionPane.showMessageDialog(parent, "Đã từ chối yêu cầu nhập kho " + id + ".");
                 }
                 case "Lập phiếu nhập kho" -> {
-                    if (role == gui.VaiTro.QUAN_LY) {
+                    if (role == VaiTro.QUAN_LY) {
                         JOptionPane.showMessageDialog(parent,
                                 "Quản lý chỉ có quyền duyệt hoặc từ chối yêu cầu, không được lập phiếu nhập kho thực tế.",
                                 "Phân quyền", JOptionPane.WARNING_MESSAGE);
                         return;
                     }
-                    if (role != gui.VaiTro.KHO && role != gui.VaiTro.ADMIN) {
+                    if (role != VaiTro.KHO && role != VaiTro.ADMIN) {
                         JOptionPane.showMessageDialog(parent,
                                 "Chỉ Nhân viên kho hoặc Quản trị viên mới có quyền lập phiếu nhập kho.",
                                 "Phân quyền", JOptionPane.WARNING_MESSAGE);
@@ -272,7 +275,7 @@ final class ThaoTacNghiepVu {
                                                     + ").\n"
                                                     + "Hệ thống sẽ mở phiếu nháp hiện tại để bạn tiếp tục chỉnh sửa.",
                                             "Mở phiếu nháp hiện có", JOptionPane.INFORMATION_MESSAGE);
-                                    List<LinkedHashMap<String, Object>> pnkFresh = new dao.PhieuNhapKhoDAO()
+                                    List<LinkedHashMap<String, Object>> pnkFresh = new PhieuNhapKhoDAO()
                                             .getAll(conn, Map.of("maPNK", existingPnk));
                                     if (!pnkFresh.isEmpty()) {
                                         TrinhSuaPhieu.show(parent, "PhieuNhapKho", pnkFresh.get(0), role,
@@ -308,7 +311,7 @@ final class ThaoTacNghiepVu {
 
                     List<LinkedHashMap<String, Object>> reqLines;
                     try (Connection conn = KetNoiCSDL.getConnection()) {
-                        reqLines = new dao.ChiTietYeuCauNhapKhoDAO().getAll(conn, Map.of("maYCNK", id));
+                        reqLines = new ChiTietYeuCauNhapKhoDAO().getAll(conn, Map.of("maYCNK", id));
                     }
                     if (reqLines.isEmpty()) {
                         JOptionPane.showMessageDialog(parent,
@@ -331,7 +334,7 @@ final class ThaoTacNghiepVu {
                     TrinhSuaPhieu.show(parent, "PhieuNhapKho", header, initialDetails, role, employeeId);
                 }
                 case "Xác nhận nhập kho" -> {
-                    if (role != gui.VaiTro.KHO && role != gui.VaiTro.ADMIN) {
+                    if (role != VaiTro.KHO && role != VaiTro.ADMIN) {
                         JOptionPane.showMessageDialog(parent,
                                 "Chỉ Nhân viên kho hoặc Quản trị viên mới có quyền xác nhận nhập kho thực tế.",
                                 "Phân quyền", JOptionPane.WARNING_MESSAGE);
@@ -359,7 +362,7 @@ final class ThaoTacNghiepVu {
                                 "Lỗi danh tính", JOptionPane.ERROR_MESSAGE);
                         return;
                     }
-                    dao.PhieuNhapKhoDAO.confirmActualStockIn(id, role, employeeId);
+                    PhieuNhapKhoDAO.confirmActualStockIn(id, role, employeeId);
                     JOptionPane.showMessageDialog(parent, "Đã xác nhận nhập kho thực tế thành công cho " + id
                             + ".\nTồn kho phụ tùng đã được cập nhật.");
                 }

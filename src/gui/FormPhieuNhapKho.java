@@ -1,5 +1,6 @@
 package gui;
 
+import dao.PhieuNhapKhoDAO;
 import java.time.format.DateTimeFormatter;
 import java.text.*;
 import javax.swing.table.*;
@@ -26,13 +27,12 @@ public final class FormPhieuNhapKho extends JPanel {
     private static final String[] CAC_COT = new String[] { "maPNK", "maNCC", "maNhanVien", "ngayNhap",
             "trangThai", "maYCNK" };
 
-    @java.io.Serial
     private static final long serialVersionUID = 1L;
 
     private final String tableName;
     private final VaiTro role;
     private final String employeeId;
-    private transient dao.PhieuNhapKhoDAO dao;
+    private PhieuNhapKhoDAO dao;
     private final JTable tblTable;
     private final DefaultTableModel model;
     private final JTextField txtSearch;
@@ -40,18 +40,9 @@ public final class FormPhieuNhapKho extends JPanel {
     private final String[] fields;
     private final String[] displayFields;
     private final BoLocTrangThai statusFilters;
-    private transient javax.swing.Timer henTimKiem;
-    private transient boolean dangTruyVan;
-    private transient int lanTai;
-
-    // ===== PHƯƠNG THỨC: readObject(java.io.ObjectInputStream) — Khôi phục DAO sau khi giải tuần tự hóa. =====
-    @java.io.Serial
-    private void readObject(java.io.ObjectInputStream input)
-            throws java.io.IOException, ClassNotFoundException {
-        input.defaultReadObject();
-        dao = new dao.PhieuNhapKhoDAO();
-        caiDatTimKiem();
-    }
+    private javax.swing.Timer henTimKiem;
+    private boolean dangTruyVan;
+    private int lanTai;
 
     // ===== KHỞI TẠO ĐỐI TƯỢNG: FormPhieuNhapKho(String) — Khởi tạo màn hình phiếu nhập kho theo tên trang. =====
     public FormPhieuNhapKho(String page) {
@@ -74,7 +65,7 @@ public final class FormPhieuNhapKho extends JPanel {
 
         tableName = "PhieuNhapKho";
 
-        dao = new dao.PhieuNhapKhoDAO();
+        dao = new PhieuNhapKhoDAO();
 
         fields = CAC_COT;
         displayFields = fields;
@@ -173,19 +164,14 @@ public final class FormPhieuNhapKho extends JPanel {
 
         pnlButtons.add(btnRefresh);
 
-        {
-            JButton btnDetails = GiaoDien.button("Chi tiết phiếu", GiaoDien.CREAM, GiaoDien.NAV);
-            btnDetails.addActionListener(e -> moChiTietPhieu());
-            pnlButtons.add(btnDetails);
-        }
+        JButton btnDetails = GiaoDien.button("Chi tiết phiếu", GiaoDien.CREAM, GiaoDien.NAV);
+        btnDetails.addActionListener(e -> moChiTietPhieu());
+        pnlButtons.add(btnDetails);
 
-        ThaoTacNghiepVu.install(pnlButtons, tableName, page, this::layBanGhiDangChon, this::taiDanhSachTuCSDL, pnlButtons,
-                role, employeeId, tblTable);
+        ThaoTacNghiepVu.install(pnlButtons, tableName, page, () -> layBanGhiDangChon(),
+                () -> taiDanhSachTuCSDL(), pnlButtons, role, employeeId, tblTable);
 
-        {
-            pnlButtons.add(btnEdit);
-
-        }
+        pnlButtons.add(btnEdit);
 
         tblTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -295,7 +281,7 @@ public final class FormPhieuNhapKho extends JPanel {
         new SwingWorker<List<Object[]>, Void>() {
             @Override
             protected List<Object[]> doInBackground() throws SQLException {
-                var rows = dao.getAll();
+                List<LinkedHashMap<String, Object>> rows = dao.getAll();
                 if (tuKhoa.isEmpty()) {
                     rows.removeIf(row -> !BoLocTrangThai.trongBaMuoiNgay(tableName, row));
                 }
@@ -305,7 +291,8 @@ public final class FormPhieuNhapKho extends JPanel {
                         row.put("trangThai", "Chờ xác nhận nhập kho");
                 }
                 if (!tuKhoa.isEmpty()) {
-                    var tieuChi = Arrays.stream(displayFields).map(cot -> Map.of(cot, tuKhoa)).toList();
+                    List<Map<String, String>> tieuChi = Arrays.stream(displayFields)
+                            .map(cot -> Map.of(cot, tuKhoa)).toList();
                     rows.removeIf(row -> tieuChi.stream()
                             .noneMatch(dieuKien -> ManHinhTimKiem.khopDieuKien(row, dieuKien)));
                 }

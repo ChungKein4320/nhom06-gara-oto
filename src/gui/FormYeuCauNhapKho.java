@@ -1,5 +1,6 @@
 package gui;
 
+import dao.YeuCauNhapKhoDAO;
 import java.time.format.DateTimeFormatter;
 import java.text.*;
 import javax.swing.table.*;
@@ -25,14 +26,13 @@ public final class FormYeuCauNhapKho extends JPanel {
     private static final String[] CAC_COT = new String[] { "maYCNK", "maNCC", "maNhanVien", "ngayTao",
             "trangThai", "maNhanVienDuyet", "ngayDuyet", "ghiChu" };
 
-    @java.io.Serial
     private static final long serialVersionUID = 1L;
 
     private final String tableName;
     private final VaiTro role;
     private final String employeeId;
     private final boolean isManagerReview;
-    private transient dao.YeuCauNhapKhoDAO dao;
+    private YeuCauNhapKhoDAO dao;
     private final JTable tblTable;
     private final DefaultTableModel model;
     private final JTextField txtSearch;
@@ -40,18 +40,9 @@ public final class FormYeuCauNhapKho extends JPanel {
     private final String[] fields;
     private final String[] displayFields;
     private final BoLocTrangThai statusFilters;
-    private transient javax.swing.Timer henTimKiem;
-    private transient boolean dangTruyVan;
-    private transient int lanTai;
-
-    // ===== PHƯƠNG THỨC: readObject(java.io.ObjectInputStream) — Khôi phục DAO sau khi giải tuần tự hóa. =====
-    @java.io.Serial
-    private void readObject(java.io.ObjectInputStream input)
-            throws java.io.IOException, ClassNotFoundException {
-        input.defaultReadObject();
-        dao = new dao.YeuCauNhapKhoDAO();
-        caiDatTimKiem();
-    }
+    private javax.swing.Timer henTimKiem;
+    private boolean dangTruyVan;
+    private int lanTai;
 
     // ===== KHỞI TẠO ĐỐI TƯỢNG: FormYeuCauNhapKho(String) — Khởi tạo màn hình yêu cầu nhập kho theo tên trang. =====
     public FormYeuCauNhapKho(String page) {
@@ -76,7 +67,7 @@ public final class FormYeuCauNhapKho extends JPanel {
 
         isManagerReview = "Danh sách yêu cầu nhập".equals(page) || (true && role == VaiTro.QUAN_LY);
 
-        dao = new dao.YeuCauNhapKhoDAO();
+        dao = new YeuCauNhapKhoDAO();
 
         fields = CAC_COT;
         displayFields = fields;
@@ -176,15 +167,13 @@ public final class FormYeuCauNhapKho extends JPanel {
 
         pnlButtons.add(btnRefresh);
 
-        {
-            JButton btnDetails = GiaoDien.button(isManagerReview ? "Xem chi tiết" : "Chi tiết phiếu",
-                    GiaoDien.CREAM, GiaoDien.NAV);
-            btnDetails.addActionListener(e -> moChiTietPhieu());
-            pnlButtons.add(btnDetails);
-        }
+        JButton btnDetails = GiaoDien.button(isManagerReview ? "Xem chi tiết" : "Chi tiết phiếu",
+                GiaoDien.CREAM, GiaoDien.NAV);
+        btnDetails.addActionListener(e -> moChiTietPhieu());
+        pnlButtons.add(btnDetails);
 
-        ThaoTacNghiepVu.install(pnlButtons, tableName, page, this::layBanGhiDangChon, this::taiDanhSachTuCSDL, pnlButtons,
-                role, employeeId, tblTable);
+        ThaoTacNghiepVu.install(pnlButtons, tableName, page, () -> layBanGhiDangChon(),
+                () -> taiDanhSachTuCSDL(), pnlButtons, role, employeeId, tblTable);
 
         if (!isManagerReview) {
             pnlButtons.add(btnEdit);
@@ -300,11 +289,12 @@ public final class FormYeuCauNhapKho extends JPanel {
         new SwingWorker<List<Object[]>, Void>() {
             @Override
             protected List<Object[]> doInBackground() throws SQLException {
-                var rows = dao.getAll();
+                List<LinkedHashMap<String, Object>> rows = dao.getAll();
                 if (tuKhoa.isEmpty()) {
                     rows.removeIf(row -> !BoLocTrangThai.trongBaMuoiNgay(tableName, row));
                 } else {
-                    var tieuChi = Arrays.stream(displayFields).map(cot -> Map.of(cot, tuKhoa)).toList();
+                    List<Map<String, String>> tieuChi = Arrays.stream(displayFields)
+                            .map(cot -> Map.of(cot, tuKhoa)).toList();
                     rows.removeIf(row -> tieuChi.stream()
                             .noneMatch(dieuKien -> ManHinhTimKiem.khopDieuKien(row, dieuKien)));
                 }

@@ -35,13 +35,12 @@ public final class FormChiTietPhieuSuaChua extends JPanel {
     private static final Set<String> COT_BAT_BUOC = Set.of("maPSC", "maDichVu", "maPhuTung",
             "trangThaiHangMuc", "soLuongPhuTung", "ketQuaNghiemThu", "thoiHanBaoHanh");
 
-    @java.io.Serial
     private static final long serialVersionUID = 1L;
 
     private final String page;
     private final String tableName;
     private final String employeeId;
-    private transient dao.ChiTietPhieuSuaChuaDAO dao;
+    private ChiTietPhieuSuaChuaDAO dao;
     private final JTable tblTable;
     private final DefaultTableModel model;
     private final JTextField txtSearch;
@@ -51,14 +50,6 @@ public final class FormChiTietPhieuSuaChua extends JPanel {
     private final BoLocTrangThai statusFilters;
     private final JButton btnAllocate;
     private final JButton btnReturn;
-
-    // ===== PHƯƠNG THỨC: readObject(java.io.ObjectInputStream) — Khôi phục trạng thái đối tượng sau khi đọc từ luồng lưu. =====
-    @java.io.Serial
-    private void readObject(java.io.ObjectInputStream input)
-            throws java.io.IOException, ClassNotFoundException {
-        input.defaultReadObject();
-        dao = new dao.ChiTietPhieuSuaChuaDAO();
-    }
 
     // ===== KHỞI TẠO ĐỐI TƯỢNG: FormChiTietPhieuSuaChua(String) — Khởi tạo đối tượng và thiết lập trạng thái ban đầu. =====
     public FormChiTietPhieuSuaChua(String page) {
@@ -80,7 +71,7 @@ public final class FormChiTietPhieuSuaChua extends JPanel {
 
         tableName = "ChiTietPhieuSuaChua";
 
-        dao = new dao.ChiTietPhieuSuaChuaDAO();
+        dao = new ChiTietPhieuSuaChuaDAO();
 
         fields = CAC_COT;
         displayFields = fields;
